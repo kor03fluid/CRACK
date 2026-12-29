@@ -10,6 +10,7 @@ from .model import ANOMALIES, Phase, State
 BUZZ_TWICE = 1   # 짧게 두 번: 이상 발견
 BUZZ_LONG = 2    # 길게: 빠진 곳 있음
 
+DOOR_GAP_S = 0.25
 HINT_GAP_S = 0.5  # 표식을 이만큼까지 놓쳐도 계속 비추는 것으로 본다
 ALL_LIT = "안 비춘 곳이 없습니다."
 
@@ -35,8 +36,8 @@ class Guide:
         self.phase = Phase.READY
         self.target = None
         self.aiming = False
-        self._door_run = 0
-        self._door_t = None      # 출입구 표식을 마지막으로 본 시각
+        self._door_since = 0.0   # 출입구 표식을 비추기 시작한 시각
+        self._door_t = None      # 마지막으로 비춘 시각
         self._door_used = False  # 지금 보고 있는 출입구 표식에 이미 반응했다
         self._aim_since = 0.0
         self._hint = {}          # (지점, 이유) → [시작 시각, 마지막 시각]
@@ -45,7 +46,7 @@ class Guide:
     # ---- 매 장면 ----
 
     def step(self, t, door_seen, measures, filled, relative, gyro):
-        """relative(point) → 돌려야 할 각도 또는 None. gyro: 자이로 값이 들어오고 있는지."""
+        """relative(point) → 돌려야 할 각도 또는 None. gyro: 몸을 돌리는 것을 자이로로 알 수 있는지."""
         if self._door_event(t, door_seen):
             if self.phase is Phase.READY:
                 self.start()
@@ -61,13 +62,14 @@ class Guide:
     def _door_event(self, t, seen):
         """출입구 표식을 새로 비췄을 때 한 번만 True. 계속 보고 있거나 잠깐 놓친 것은 세지 않는다."""
         if not seen:
-            self._door_run = 0
             return False
-        if self._door_t is None or t - self._door_t > self.cfg.door_gap_s:
+        away = float("inf") if self._door_t is None else t - self._door_t
+        if away > self.cfg.door_gap_s:
             self._door_used = False
+        if away > DOOR_GAP_S:
+            self._door_since = t
         self._door_t = t
-        self._door_run += 1
-        if self._door_used or self._door_run < self.cfg.door_frames:
+        if self._door_used or t - self._door_since < self.cfg.door_hold_s:
             return False
         self._door_used = True
         return True
@@ -96,7 +98,7 @@ class Guide:
         self.phase = Phase.DONE
         self.target, self.aiming = None, False
         left = self.judge.leftovers()
-        self.say(f"점검을 끝냅니다. {len(left)}곳은 안 비춘 채로 남았습니다." if left else ALL_LIT)
+        self.say(f"점검을 끝냅니다. {len(left)}곳이 빠진 채로 남았습니다." if left else ALL_LIT)
 
     def _summary(self, left, relative):
         parts = []

@@ -17,6 +17,7 @@ from .markers import MarkerFinder
 from .model import ANOMALIES, Phase, State
 from .report import csv_bytes, result
 
+DOOR_VIEW = (0.4, 0.5)  # 출입구 표식이 화면 가운데 이만큼(너비, 높이) 안에 있어야 비춘 것으로 본다
 STALE_S = 1.0  # 이만큼 새 장면이 없으면 고장으로 알린다
 
 
@@ -33,7 +34,7 @@ class Pipeline:
         self.messages = deque(maxlen=30)
         self.latest = None        # (장면, 표식들, 측정값들). 화면에 그릴 때 쓴다
         self.fps = 0.0
-        self._last_t = None
+        self._last_t = 0.0
         self._commands = queue.Queue()
         self._stop_evt = threading.Event()
 
@@ -48,11 +49,11 @@ class Pipeline:
         while not self._stop_evt.is_set():
             frame = self.camera.wait_new(seq, 0.1)
             now = time.monotonic()
-            self._run_commands(now if frame is None else frame.t)
+            self._run_commands(self._last_t)
             if frame is not None:
                 seq, last = frame.seq, now
                 self.step(frame)
-            fault = now - last > STALE_S
+            fault = now - last > STALE_S and not self.camera.status().get("ended")  # 영상이 끝난 것은 고장이 아니다
             self.link.show(LED_FAULT if fault else self._led(), self.guide.aiming and not fault)
 
     def stop(self):
@@ -95,22 +96,33 @@ class Pipeline:
     def step(self, frame):
         gray = cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY)
         markers = self.finder.find(gray)
-        self.heading.update(markers, self.link.yaw())
+        yaw = self.link.yaw()
+        self.heading.update(markers, yaw)
         before = self.guide.phase
-        measures, filled = {}, []
         if before in (Phase.INSPECT, Phase.RELIGHT):
             measures, filled = self.judge.update(gray, frame.t, markers)
             self._look_for_anomalies(frame, markers, measures)
-        self.guide.step(frame.t, DOOR_ID in markers, measures, filled, self._relative,
-                        self.link.yaw() is not None)
+        else:  # 점검하지 않을 때도 화면에는 지금 재는 값을 보여준다. 기록에는 넣지 않는다
+            measures, filled = {i: self.judge.measure(gray, m) for i, m in markers.items() if i != DOOR_ID}, []
+        self.guide.step(frame.t, self._door_lit(gray, markers), measures, filled, self._relative,
+                        self.heading.tracking(yaw))
         for i in filled:
             self.report.photo(i, "lit", frame.image)
         self._follow_phase(before, bool(filled))
         self._new_anomalies()
         self.latest = (frame, markers, measures)
-        if self._last_t is not None and frame.t > self._last_t:
+        if frame.t > self._last_t > 0:
             self.fps = 0.9 * self.fps + 0.1 / (frame.t - self._last_t)
         self._last_t = frame.t
+
+    def _door_lit(self, gray, markers):
+        """화면 가장자리에 걸리거나 멀리서 보인 출입구 표식으로 점검을 시작하거나 끝내지 않는다."""
+        m = markers.get(DOOR_ID)
+        if m is None or m.distance > self.cfg.judge.max_distance_cm:
+            return False
+        h, w = gray.shape
+        x, y = m.corners.mean(axis=0)
+        return abs(x - w / 2) <= w * DOOR_VIEW[0] / 2 and abs(y - h / 2) <= h * DOOR_VIEW[1] / 2
 
     def _follow_phase(self, before, changed):
         phase = self.guide.phase
@@ -167,10 +179,14 @@ class Pipeline:
 
     def state(self):
         records = self.records()
-        measures = self.latest[2] if self.latest else {}
+        frame, markers, measures = self.latest or (None, {}, {})
+        if frame is not None:  # 화면 가운데에 가까운 것부터
+            h, w = frame.image.shape[:2]
+            measures = dict(sorted(measures.items(),
+                                   key=lambda kv: np.hypot(*(markers[kv[0]].corners.mean(axis=0) - (w / 2, h / 2)))))
         points = [{"id": r.point.id, "name": r.point.name, "x": r.point.x, "y": r.point.y,
                    "wall": r.point.wall, "state": r.state.name, "label": result(r), "why": why(r),
-                   "lit_s": round(r.lit_s, 1), "relit": r.relit,
+                   "relit": r.relit,
                    "anomalies": [ANOMALIES[a][0] for a in r.anomalies]} for r in records]
         now = [{"id": m.id, "distance": round(m.distance), "brightness": round(m.brightness),
                 "glare": round(m.glare * 100), "sharpness": round(m.sharpness * 100), "reason": m.reason}
@@ -180,7 +196,7 @@ class Pipeline:
             "phase": self.guide.phase.name, "phase_label": self.guide.phase.value,
             "room": {"name": self.room.name, "width": self.room.width, "depth": self.room.depth,
                      "door": {"x": self.room.door.x, "y": self.room.door.y}},
-            "points": points, "now": now, "need_s": self.cfg.judge.need_s,
+            "points": points, "now": now, "door": DOOR_ID in markers,
             "count": {s.name: sum(r.state is s for r in records) for s in State},
             "target": target.id if target else None,
             "messages": list(self.messages)[::-1], "fps": round(self.fps, 1),

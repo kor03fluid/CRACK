@@ -18,7 +18,7 @@ import time
 
 import cv2
 
-from .judge import why
+from .judge import seconds, why
 from .model import ANOMALIES
 
 COLUMNS = ("번호", "지점", "결과", "비춘 시간(초)", "참고", "이상")
@@ -29,7 +29,7 @@ def result(record):
 
 
 def rows(records):
-    return [(r.point.id, r.point.name, result(r), f"{r.lit_s:.1f}", why(r),
+    return [(r.point.id, r.point.name, result(r), seconds(r), why(r),
              ", ".join(ANOMALIES[a][0] for a in r.anomalies)) for r in records]
 
 
@@ -56,7 +56,7 @@ def report_html(room_name, started, ended, records, photos):
     e = html.escape
     left = sum(not r.done for r in records)
     odd = sum(len(r.anomalies) for r in records)
-    summary = (f"{len(records)}곳 가운데 {left}곳은 안 비춘 채로 남았습니다." if left
+    summary = (f"{len(records)}곳 가운데 {left}곳이 빠진 채로 남았습니다." if left
                else "안 비춘 곳이 없습니다.") + (f" 이상이 의심되는 것은 {odd}건입니다." if odd else "")
     body = []
     for r, row in zip(records, rows(records)):
@@ -89,12 +89,17 @@ class Report:
         while os.path.exists(path):
             n += 1
             path = os.path.join(self.base, f"{name}-{n}")
-        os.makedirs(os.path.join(path, "photos"))
-        self.dir = path
+        self.dir, self.photos = None, {}
         self.started = time.strftime("%Y-%m-%d %H:%M")
-        self.photos = {}
+        try:
+            os.makedirs(os.path.join(path, "photos"))
+            self.dir, self.error = path, None
+        except OSError as e:  # 기록을 못 남겨도 점검과 안내는 계속한다
+            self.error = str(e)
 
     def photo(self, pid, tag, image, box=None):
+        if self.dir is None:
+            return
         name = f"photos/{pid:02d}-{tag}.jpg"
         self.photos.setdefault(pid, []).append(name)
         if box is not None:
@@ -103,6 +108,8 @@ class Report:
         self._q.put((os.path.join(self.dir, name), lambda: _jpeg(image)))
 
     def save(self, records, ended=False):
+        if self.dir is None:
+            return
         records = list(records)
         page = report_html(self.room_name, self.started, time.strftime("%H:%M") if ended else None,
                            records, self.photos)

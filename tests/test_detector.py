@@ -80,6 +80,8 @@ def test_rate_limit_slows_down():
     f = AnomalyFinder(config.DetectorCfg(), Fake([RateLimited("한도"), 1]), inline=True)
     f.offer(Frame(None, 0.0, 1), AREA)
     assert f._gap == 0.5
+    f.offer(Frame(None, 1.0, 2), AREA)
+    assert f._gap == 0.25  # 답이 오면 조금씩 원래 속도로 돌아간다
 
 
 def test_answers_from_previous_inspection_are_dropped():

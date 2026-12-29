@@ -26,6 +26,7 @@ class Collector:
         self.judge = Judge(cfg.judge, room)
         self.values, self.last = {}, {}
         self.done = {}
+        self.still_px = 3 * cfg.camera.width / 1920  # 1/120초 노출 동안 약 0.75픽셀 번지는 빠르기
 
     def add(self, gray):
         """(지점, 안내 문장) 목록."""
@@ -37,7 +38,7 @@ class Collector:
             before, self.last[i] = self.last.get(i), m.corners
             if q.reason not in (None, "blur"):
                 out.append((i, REASONS[q.reason]))
-            elif before is not None and np.abs(before - m.corners).max() < 1.5:  # 화면에서 거의 안 움직임
+            elif before is not None and np.abs(before - m.corners).max() < self.still_px:  # 화면에서 거의 안 움직임
                 v = self.values.setdefault(i, [])
                 v.append(q.raw_sharpness)
                 if len(v) >= NEED:

@@ -31,6 +31,17 @@ def test_gyro_carries_heading_until_next_marker(scene):
     assert abs(wrap(h.now(-80.0) + 90)) < 6
 
 
+def test_gyro_restart_does_not_turn_the_heading(scene):
+    h = Heading()
+    h.update(see(scene, 0), 100.0)
+    h.update({}, None)                       # ESP32가 끊김
+    assert not h.tracking(None)
+    h.update({}, 0.0)                        # 다시 켜져 0부터 셈
+    assert abs(wrap(h.now(0.0) - 180)) < 6 and not h.tracking(0.0)
+    h.update(see(scene, 8), 5.0)             # 벽 표식을 보면 다시 이어 간다
+    assert h.tracking(5.0) and abs(wrap(h.now(-5.0) - 100)) < 6
+
+
 def test_missed_point_behind_left_of_person_facing_the_door(scene):
     h, room = Heading(), demo_room()
     h.update(see(scene, 0), 0.0)

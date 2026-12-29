@@ -180,13 +180,14 @@ class AnomalyFinder:
             self._pool.submit(self._work, self._run, frame, areas, center)
 
     def _work(self, run, frame, areas, center):
-        found, error, gap = None, None, 1.0 / self.cfg.max_fps
+        # 실패하면 천천히 보내고, 답이 오면 절반씩 원래 속도로 돌아간다
+        found, error, gap = None, None, max(1.0 / self.cfg.max_fps, self._gap / 2)
         try:
             found = assign(self.detector.detect(frame, center), areas)
         except RateLimited as e:
             error, gap = str(e), min(max(self._gap * 2, 0.5), 5.0)
         except Exception as e:  # 이상 찾기가 멈춰도 비춤 판정은 계속해야 한다
-            error = str(e) or type(e).__name__
+            error, gap = str(e) or type(e).__name__, max(self._gap, 0.5)
         with self._lock:
             self._busy -= 1
             self.error, self._gap = error, gap

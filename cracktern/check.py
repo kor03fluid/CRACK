@@ -96,7 +96,11 @@ def main(argv=None):
         cap.release()
     if not total:
         sys.exit("카메라에서 장면이 오지 않음")
-    print(f"[화면] {size[1]}x{size[0]}, 초당 {total / a.seconds:.0f}장")
+    fps = total / a.seconds
+    want = cfg.camera
+    print(f"[화면] {size[1]}x{size[0]}, 초당 {fps:.0f}장"
+          + ("" if (size[1], size[0]) == (want.width, want.height) else f" · 설정한 {want.width}x{want.height}로 안 나옴")
+          + ("" if fps >= 12 else " · 너무 느려 비춘 시간이 덜 쌓입니다. USB 단자를 바꾸거나 화면 크기를 줄이세요"))
     if not seen:
         print("[표식] 하나도 못 읽음. 거리, 빛, 초점을 확인하세요")
     for i, rows in sorted(seen.items()):

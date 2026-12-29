@@ -59,7 +59,7 @@ def test_passing_door_marker_before_inspecting_anything_does_not_end():
 
 def test_exit_tells_what_was_missed():
     b = Bench()
-    b.judge.records[3].lit_s = 0.4
+    b.judge.records[3].good, b.judge.records[3].lit_s = 5, 0.4
     b.angles = {8: -140}
     b.at_exit(1, 2, 4, 5, 6, 7, 9, 10)
     assert b.said[-1] == "3번 밸브는 너무 빨리 지나갔습니다. 왼쪽 뒤 배관을 안 비췄습니다."
@@ -110,7 +110,7 @@ def test_finish_with_leftovers_says_so():
     b = Bench()
     b.at_exit(1, 2, 3, 4, 5, 6, 7, 8)
     b.guide.finish()
-    assert b.said[-1] == "점검을 끝냅니다. 2곳은 안 비춘 채로 남았습니다."
+    assert b.said[-1] == "점검을 끝냅니다. 2곳이 빠진 채로 남았습니다."
 
 
 def test_never_claims_that_all_is_normal():

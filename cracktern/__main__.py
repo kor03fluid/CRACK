@@ -26,6 +26,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     a = parse_args(argv)
+    if a.record and os.path.exists(a.record):
+        sys.exit(f"이미 있는 파일이라 덮어쓰지 않습니다: {a.record}")
     try:
         cfg = config.load(a.config) if os.path.exists(a.config) else config.Config()
         room = config.load_room(a.room)

@@ -31,12 +31,19 @@ class Heading:
 
     def update(self, markers, yaw):
         """바닥 표식은 놓인 방향이 틀어지기 쉬워 쓰지 않는다."""
+        if yaw is None and self._yaw is not None:
+            # ESP32가 끊겼다. 다시 켜지면 각도를 0부터 새로 세므로 벽 표식으로 다시 맞출 때까지 자이로를 쓰지 않는다
+            self._yaw = None
         walls = [m for m in markers.values() if m.point.wall != "floor"]
         if not walls:
             return
         view = self._pick(min(walls, key=lambda m: m.distance).views(), self.now(yaw))
         if view is not None:
             self.pos, self._heading, self._yaw = view[0], view[1], yaw
+
+    def tracking(self, yaw):
+        """몸을 돌리는 것을 따라가고 있는지. 아니면 마지막으로 벽 표식을 봤을 때의 방향만 안다."""
+        return yaw is not None and self._yaw is not None
 
     @staticmethod
     def _pick(views, current):

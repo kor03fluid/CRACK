@@ -23,13 +23,17 @@ def exposure_value(seconds):
 
 
 def set_exposure(cap, seconds):
-    """자동 노출을 끄고 노출 시간을 고정한다. 카메라가 받아들였으면 True."""
+    """자동 노출을 끄고 노출 시간을 고정한다. 카메라가 그대로 받아들였으면 True.
+
+    드라이버가 거짓으로 답하는 일도 있다. 실제로 고정됐는지는 python -m cracktern.check 가 밝기로 잰다.
+    """
     want = exposure_value(seconds)
-    ok_mode = cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25 if WINDOWS else 1)
+    manual = 0.25 if WINDOWS else 1
+    cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual)
     ok_value = cap.set(cv2.CAP_PROP_EXPOSURE, want)
+    ok_mode = cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual)  # 윈도우에서는 값을 바꿀 때 수동 표시가 빠져서 다시 켠다
     got = cap.get(cv2.CAP_PROP_EXPOSURE)
-    # 윈도우 드라이버는 자동 노출을 끄는 요청에 실패했다고 답하고도 끄는 일이 있어 값으로 확인한다
-    return bool(ok_value and (ok_mode or WINDOWS) and abs(got - want) <= max(1.0, 0.1 * abs(want)))
+    return bool(ok_value and ok_mode and abs(got - want) <= (0.5 if WINDOWS else max(1.0, 0.1 * want)))
 
 
 def open_camera(source, cfg):
@@ -39,10 +43,12 @@ def open_camera(source, cfg):
     cap = cv2.VideoCapture(source, cv2.CAP_DSHOW if WINDOWS else cv2.CAP_ANY)
     if not cap.isOpened():
         return cap, False
-    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))  # USB 웹캠이 FHD 30장을 내려면 필요
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, cfg.width)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cfg.height)
-    cap.set(cv2.CAP_PROP_FPS, cfg.fps)
+    # USB 웹캠이 FHD 30장을 내려면 MJPG여야 한다. 윈도우(DSHOW)는 크기나 장수를 바꿀 때 MJPG를 잊으므로 맨 뒤에,
+    # 리눅스(V4L2)는 MJPG에서만 FHD를 내는 웹캠이 있으므로 맨 앞에 정한다
+    size = [(cv2.CAP_PROP_FRAME_WIDTH, cfg.width), (cv2.CAP_PROP_FRAME_HEIGHT, cfg.height), (cv2.CAP_PROP_FPS, cfg.fps)]
+    mjpg = [(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))]
+    for prop, value in (size + mjpg if WINDOWS else mjpg + size):
+        cap.set(prop, value)
     cap.set(cv2.CAP_PROP_AUTOFOCUS, int(cfg.autofocus))
     locked = set_exposure(cap, cfg.exposure_s)
     if cfg.gain >= 0:
@@ -56,15 +62,24 @@ class Recorder:
     def __init__(self, path, fps):
         self.path, self.fps = path, fps
         self._writer = None
+        self._t0, self._count = 0.0, 0
 
-    def write(self, image):
+    def write(self, image, t):
+        """웹캠이 정한 장수보다 느리거나 빨라도 다시 틀었을 때의 시간이 실제와 같도록 장면을 되풀이하거나 건너뛴다."""
         if self._writer is None:
             h, w = image.shape[:2]
             code = "MJPG" if self.path.lower().endswith(".avi") else "mp4v"
             self._writer = cv2.VideoWriter(self.path, cv2.VideoWriter_fourcc(*code), self.fps, (w, h))
             if not self._writer.isOpened():
                 raise OSError(f"영상 파일을 만들 수 없음: {self.path}")
-        self._writer.write(image)
+            self._t0 = t
+        due = int((t - self._t0) * self.fps + 1e-6) + 1
+        if due - self._count > self.fps:  # 1초 넘게 끊겼으면 빈 시간을 채우지 않고 이어 붙인다
+            self._t0 += (due - self._count - 1) / self.fps
+            due = self._count + 1
+        while self._count < due:
+            self._writer.write(image)
+            self._count += 1
 
     def close(self):
         if self._writer is not None:
@@ -118,7 +133,7 @@ class Camera(threading.Thread):
                 finally:
                     cap.release()
                 if is_file:
-                    self.ended = True
+                    self.ended = self.error is None
                     return
                 self._stop_evt.wait(RETRY_S)
         finally:
@@ -131,18 +146,19 @@ class Camera(threading.Thread):
         while not self._stop_evt.is_set():
             ok, image = cap.read()
             if not ok:
-                self.error = "영상 끝" if is_file else "카메라 연결 끊김"
+                self.error = None if is_file else "카메라 연결 끊김"
                 return
             self.error = None
             if is_file:  # 찍힌 속도 그대로 튼다. 처리가 늦어도 비춘 시간이 늘어나지 않게 영상의 시각을 쓴다
                 due += gap
                 self._stop_evt.wait(max(0.0, due - time.monotonic()))
-            self._offer(image, due if is_file else time.monotonic())
+            t = due if is_file else time.monotonic()
+            self._offer(image, t)
             if recorder:
-                recorder.write(image)
+                recorder.write(image, t)
 
     def status(self):
-        return {"error": self.error, "exposure_locked": self.exposure_locked}
+        return {"error": self.error, "exposure_locked": self.exposure_locked, "ended": self.ended}
 
     def stop(self):
         self._stop_evt.set()

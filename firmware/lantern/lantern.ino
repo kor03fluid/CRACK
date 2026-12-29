@@ -1,6 +1,7 @@
 // Cracktern 랜턴 손잡이 (ESP32). 추가 라이브러리 없음. 보드 패키지는 esp32 3.x
 // PC → 랜턴  C <표시등> <방향 떨림> <한 번 떨림>
 // 랜턴 → PC  Y <각도>    초당 50번
+//            R           막 켜짐
 #include <Wire.h>
 
 #include "config.h"
@@ -103,6 +104,7 @@ void setup() {
 #endif
   Wire.begin(PIN_SDA, PIN_SCL, 400000);
   Wire.setTimeOut(10);
+  Serial.println("\nR");  // 켜질 때 섞여 나온 글자와 줄을 나눈다
 }
 
 void loop() {

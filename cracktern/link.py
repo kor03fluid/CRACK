@@ -4,6 +4,7 @@ PC → 랜턴  C <표시등> <방향 떨림> <한 번 떨림>
            표시등 0 끔, 1 점검 중(파랑), 2 빠진 곳 있음(노랑), 3 안 비춘 곳 없음(하양), 4 고장(빨강)
            방향 떨림 1이면 계속 끊어서 떤다. 한 번 떨림 1 짧게 두 번, 2 길게
 랜턴 → PC  Y <각도>   켠 뒤로 수평으로 돌아간 각도. 반시계 방향이 +
+           R          막 켜짐. 각도를 0부터 새로 센다
 """
 
 import math
@@ -12,6 +13,7 @@ import time
 
 RETRY_S = 2.0
 YAW_STALE_S = 0.5
+YAW_RESTART_S = 0.5  # 다시 켜진 뒤 이만큼은 각도를 내지 않아, 옛 각도와 이어진 것으로 착각하지 않게 한다
 LED_OFF, LED_WORK, LED_LEFT, LED_CLEAR, LED_FAULT = range(5)
 USB_VIDS = (0x303A, 0x10C4, 0x1A86, 0x0403)  # Espressif 내장 USB, CP210x, CH340, FTDI
 
@@ -33,6 +35,7 @@ class LanternLink(threading.Thread):
         self._ser = None
         self._yaw = None
         self._yaw_t = 0.0
+        self._yaw_from = 0.0
         self._state = (LED_OFF, 0)
         self._sent_t = 0.0
         self._pending = 0
@@ -52,6 +55,7 @@ class LanternLink(threading.Thread):
                 with self._wlock:
                     self._ser = ser
                 self.connected, self.error = True, None
+                self._restart_yaw()
                 self._read(ser)
             except Exception as e:  # SerialException, OSError, 분리 중 TypeError 등
                 self.error = str(e) or type(e).__name__
@@ -77,8 +81,14 @@ class LanternLink(threading.Thread):
                 self.feed(buf)
                 buf = b""
 
+    def _restart_yaw(self):
+        self._yaw, self._yaw_from = None, time.monotonic() + YAW_RESTART_S
+
     def feed(self, line):
         parts = line.split()
+        if parts == [b"R"]:
+            self._restart_yaw()
+            return
         if len(parts) != 2 or parts[0] != b"Y":  # 부팅 메시지 등
             return
         try:
@@ -90,8 +100,8 @@ class LanternLink(threading.Thread):
 
     def yaw(self):
         """자이로 각도. 값이 끊겼으면 None."""
-        y = self._yaw
-        return y if y is not None and time.monotonic() - self._yaw_t < YAW_STALE_S else None
+        y, now = self._yaw, time.monotonic()
+        return y if y is not None and now >= self._yaw_from and now - self._yaw_t < YAW_STALE_S else None
 
     def buzz(self, pattern):
         self._pending = pattern

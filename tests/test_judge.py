@@ -65,6 +65,19 @@ def test_dark_or_far_only_stays_missed():
     assert why(j.records[3]) == "표식이 안 보임"
 
 
+def test_state_and_reason_agree():
+    j = scripted()
+    feed(j, 1, 0, 3, "dark")
+    j.update(None, 9, {1: (1, "blur")})      # 줄곧 어두웠고 한 장면만 흔들림
+    assert (j.records[1].state, why(j.records[1])) == (State.MISSED, "빛이 약함")
+    j.update(None, 20, {2: (2, None)})       # 제대로 보인 장면이 하나뿐
+    assert (j.records[2].state, why(j.records[2])) == (State.FAST, "스쳐 지나감")
+    feed(j, 3, 30, 0.95)                     # 1.0초로 올려 적지 않는다
+    assert (j.records[3].state, why(j.records[3])) == (State.FAST, "0.9초만 비춤")
+    feed(j, 4, 40, 1, "blur")
+    assert (j.records[4].state, why(j.records[4])) == (State.FAST, "흔들림")
+
+
 def test_done_stays_done():
     j = scripted()
     feed(j, 1, 0, 1.1)

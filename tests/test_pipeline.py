@@ -11,7 +11,7 @@ from cracktern import config
 from cracktern.check import hfov_from_distance
 from cracktern.detector import AnomalyFinder
 from cracktern.guide import BUZZ_LONG, BUZZ_TWICE
-from cracktern.model import Phase, State
+from cracktern.model import Frame, Phase, State
 from cracktern.pipeline import Pipeline
 from cracktern.register import Collector
 from cracktern.report import Report
@@ -71,6 +71,42 @@ def test_quick_sweep_lights_nothing(tmp_path):
     p.report.close()
 
 
+def slide(pipeline, camera, x0, x1, seconds, y=130.0, start=100.0, fps=30):
+    """문이 있는 벽을 보면서 x0에서 x1로 옆걸음으로 훑는다."""
+    for i in range(round(seconds * fps)):
+        x = x0 + (x1 - x0) * i / (seconds * fps)
+        image = camera.dark.render(np.array([x, y, 130.0]), 180, 0)
+        pipeline.step(Frame(image, start + i / fps, 10_000 + i))
+
+
+def test_sweeping_past_the_door_marker_is_not_leaving(tmp_path):
+    p, camera, _ = build(tmp_path, script=[(0, 120, 0, 1), (1, 95, 1, 1.5)])
+    play(p, camera, 0, camera.walk.length)
+    slide(p, camera, 70, 330, 1.5)
+    assert p.guide.phase is Phase.INSPECT
+    slide(p, camera, 270, 270, 1.5, start=110.0)  # 표식이 보이지만 화면 가장자리에 있다
+    assert p.finder.find(p.latest[0].image[..., 0]).get(0) and p.guide.phase is Phase.INSPECT
+    slide(p, camera, 200, 200, 1.0, start=120.0)
+    assert p.guide.phase is Phase.RELIGHT
+    p.report.close()
+
+
+def test_inspection_goes_on_when_records_cannot_be_saved(tmp_path):
+    (tmp_path / "file").write_text("")
+    p, camera, _ = build(tmp_path / "file")
+    play(p, camera, 0, 4.5)
+    assert p.judge.records[1].done and p.report.error and not p.state()["report"]["ready"]
+    p.report.close()
+
+
+def test_values_are_shown_but_not_recorded_before_start(tmp_path):
+    p, camera, _ = build(tmp_path, script=[(3, 100, 0, 3)])
+    play(p, camera, 0, 3)
+    s = p.state()
+    assert [n["id"] for n in s["now"]] == [3] and s["phase"] == "READY" and s["count"]["LIT"] == 0
+    p.report.close()
+
+
 def test_buttons(tmp_path):
     p, camera, _ = build(tmp_path)
     p.command("check")
@@ -92,7 +128,7 @@ def test_buttons(tmp_path):
     assert p.guide.phase is Phase.INSPECT and p.report.dir != first
     p.report.close()
     page = open(os.path.join(first, "report.html"), encoding="utf-8").read()
-    assert "9곳은 안 비춘 채로 남았습니다" in page
+    assert "9곳이 빠진 채로 남았습니다" in page
 
 
 def test_web(tmp_path):
@@ -166,7 +202,7 @@ def test_recorded_video_plays_back_with_its_own_clock(tmp_path):
     path = str(tmp_path / "a.avi")
     r = Recorder(path, 30)
     for i in range(15):
-        r.write(np.full((90, 160, 3), i * 10, np.uint8))
+        r.write(np.full((90, 160, 3), i * 10, np.uint8), i / 30)
     r.close()
     cam = Camera(path, config.CameraCfg())
     cam.start()
@@ -174,6 +210,6 @@ def test_recorded_video_plays_back_with_its_own_clock(tmp_path):
     while (f := cam.wait_new(seq, 1.0)) is not None:
         seq = f.seq
         times.append((f.seq, f.t))
-    assert cam.ended and seq == 15
+    assert seq == 15 and cam.status() == {"error": None, "exposure_locked": None, "ended": True}
     (s0, t0), (s1, t1) = times[0], times[-1]
     assert (t1 - t0) / (s1 - s0) == pytest.approx(1 / 30, abs=1e-6)

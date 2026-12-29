@@ -80,7 +80,7 @@ function dot(state, r) {
     g.append(svg("circle", { r:r * 2.6, fill:"url(#glow)" }), svg("circle", { r, fill:"var(--light)" }));
   } else if (state === "FAST") {
     g.append(svg("circle", { r, fill:"var(--floor)", stroke:"var(--fast)", "stroke-width":2.5 }),
-      svg("path", { d:`M0 ${-r}A${r} ${r} 0 0 0 0 ${r}Z`, fill:"var(--fast)" }));
+      svg("path", { d:`M0 ${-r}A${r} ${r} 0 0 0 0 ${r}Z`, fill:"var(--fast)", "fill-opacity":.4 }));
   } else {
     g.append(svg("circle", { r, fill:"var(--bg)", stroke:"var(--miss)", "stroke-width":2.5, "stroke-dasharray":"5 4" }));
   }
@@ -111,7 +111,6 @@ function drawMap(s) {
     if (s.target === p.id) g.append(svg("circle", { r:r + 7, fill:"none", stroke:"var(--ink)", "stroke-width":2 }));
     const n = svg("text", { y:5, "text-anchor":"middle", "font-weight":700 }, p.id);
     if (p.state !== "MISSED") n.style.fill = p.state === "LIT" ? "#241b04" : "var(--ink)";
-    if (p.state === "FAST") { n.style.stroke = "var(--floor)"; n.style.strokeWidth = 3; n.style.paintOrder = "stroke"; }
     g.append(n);
     const right = p.x > s.room.width * .62, top = p.wall === "back" || p.wall === "door";
     const at = top ? { x:0, "text-anchor":"middle" } : { x:right ? -r - 12 : r + 12, "text-anchor":right ? "end" : "start" };
@@ -150,7 +149,8 @@ function heading(s) {
   if (s.phase === "INSPECT") return [`${total}곳 가운데 ${s.count.LIT}곳을 비췄습니다`, "나갈 때 출입구 표식을 다시 비추면 빠진 곳을 알려줍니다"];
   if (left) {
     const t = s.points.find(p => p.id === s.target);
-    return [`${total}곳 가운데 ${left}곳을 다시 비춰야 합니다`, t ? `지금 갈 곳: ${t.id}번 ${t.name}` : "점검을 끝냈습니다"];
+    return s.phase === "DONE" ? [`${total}곳 가운데 ${left}곳이 빠진 채로 남았습니다`, "점검을 끝냈습니다"]
+      : [`${total}곳 가운데 ${left}곳을 다시 비춰야 합니다`, t ? `지금 갈 곳: ${t.id}번 ${t.name}` : ""];
   }
   return ["안 비춘 곳이 없습니다", "점검을 끝냈습니다"];
 }
@@ -161,10 +161,10 @@ function render(s) {
   put("sub", sub);
   drawMap(s); legend(s); issues(s);
   const n = s.now[0];
-  put("now", !n ? "보이는 표식이 없습니다" : `${n.id}번 · ${n.distance}cm · 밝기 ${n.brightness} · 선명도 ${n.sharpness}%` + (n.reason ? ` · ${REASON[n.reason]}` : ""));
+  put("now", !n ? (s.door ? "출입구 표식이 보입니다" : "보이는 표식이 없습니다") : `${n.id}번 · ${n.distance}cm · 밝기 ${n.brightness} · 선명도 ${n.sharpness}%` + (n.reason ? ` · ${REASON[n.reason]}` : ""));
   if (changed("log", s.messages)) $("log").replaceChildren(...s.messages.map(m => { const li = el("li"); li.append(el("time", m.time), el("span", m.text)); return li; }));
   const lock = s.camera.exposure_locked, gear = [
-    ["카메라", s.camera.error || `초당 ${s.fps}장` + (lock === false ? ", 노출이 고정되지 않아 판정을 믿을 수 없음" : ""), s.camera.error || lock === false],
+    ["카메라", s.camera.error || (s.camera.ended ? "영상이 끝남" : `초당 ${s.fps}장`) + (lock === false ? ", 노출이 고정되지 않아 판정을 믿을 수 없음" : ""), s.camera.error || lock === false],
     ["랜턴", s.link.sim ? "모의 랜턴" + (s.link.aiming ? " · 떨리는 중" : "") : s.link.connected ? (s.link.gyro ? "연결됨" : "연결됨, 자이로 값 없음") : s.link.error, !s.link.connected || !s.link.gyro],
     ["이상 찾기", s.link.sim ? "모의 검출" : !s.detector.enabled ? "꺼짐" : s.detector.error || "켜짐", s.detector.error],
     ["음성", s.voice || "켜짐", s.voice && s.voice !== "음성 끔"],
@@ -191,13 +191,16 @@ $("hide").onclick = () => cover(true);
 $("show").onclick = () => cover(false);
 cover(localStorage.getItem("cover") === "1");
 
+let lost = false;
 async function tick() {
   try {
     const r = await fetch("/api/state", { signal:AbortSignal.timeout(2000) });
     const s = await r.json();
     changed("phase", s.phase);
+    if (lost && !$("page").inert) $("video").src = "/stream.mjpg?" + Date.now();  // 프로그램을 다시 켜면 영상도 다시 잇는다
+    lost = false;
     render(s);
-  } catch (e) { put("title", "프로그램과 연결이 끊겼습니다"); put("sub", "노트북에서 cracktern이 실행 중인지 확인하세요"); }
+  } catch (e) { lost = true; put("title", "프로그램과 연결이 끊겼습니다"); put("sub", "노트북에서 cracktern이 실행 중인지 확인하세요"); }
   setTimeout(tick, 250);
 }
 tick();

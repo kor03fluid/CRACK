@@ -3,6 +3,7 @@
 가장 위험한 실수는 안 비춘 곳을 "비췄다"고 하는 것이라, 애매하면 비춘 시간에 넣지 않는다.
 """
 
+import math
 from dataclasses import dataclass
 
 import cv2
@@ -133,6 +134,7 @@ class Judge:
                 r.rejects[m.reason] = r.rejects.get(m.reason, 0) + 1
                 continue
             good[i] = t
+            r.good += 1
             # 이어진 두 장면이 모두 통과했을 때만 그 사이를 비춘 시간으로 더한다
             gap = t - self._last_good.get(i, -1e9)
             if 0 < gap <= self.cfg.max_gap_s:
@@ -147,14 +149,18 @@ class Judge:
         return [r for r in self.records.values() if not r.done]
 
 
+def seconds(record):
+    """비춘 시간. 0.98초를 1.0초로 올려 적으면 왜 안 채워졌는지 알 수 없으므로 내려 적는다."""
+    return f"{math.floor(record.lit_s * 10 + 1e-6) / 10:.1f}"
+
+
 def why(record):
     """안 비춤으로 남은 가장 큰 이유. 화면과 점검표에 쓴다."""
     if record.done:
         return ""
     if not record.seen:
         return "표식이 안 보임"
-    if record.lit_s > 0:
-        return f"{record.lit_s:.1f}초만 비춤"
-    if not record.rejects:
-        return "스쳐 지나감"
-    return REASONS[max(record.rejects, key=record.rejects.get)]
+    if record.good:
+        s = seconds(record)
+        return f"{s}초만 비춤" if s != "0.0" else "스쳐 지나감"
+    return REASONS[record.main_reject]

@@ -59,7 +59,7 @@ class DetectorCfg:
 class GuideCfg:
     voice: bool = True
     door_gap_s: float = 3.0
-    door_frames: int = 3         # 출입구 표식이 이만큼 연달아 보여야 인정한다
+    door_hold_s: float = 0.8     # 출입구 표식을 이만큼 계속 비춰야 인정한다. 훑고 지나간 것은 세지 않는다
     aim_deg: float = 30.0        # 빠진 지점 쪽으로 이만큼 안에 들어오면 떨림을 멈춘다
     guide_max_s: float = 15.0    # 방향 떨림을 한 번에 이만큼까지만
     hint_after_s: float = 1.0    # "더 가까이" 같은 안내는 이만큼 계속될 때만

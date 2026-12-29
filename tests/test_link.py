@@ -54,5 +54,10 @@ def test_yaw_lines():
     assert link.yaw() is None
     link.feed(b"Y -12.50\r\n")
     assert link.yaw() == -12.5
+    link.feed(b"R\n")  # 다시 켜진 직후에는 각도를 내지 않는다
+    link.feed(b"Y 0.00\n")
+    assert link.yaw() is None
+    link._yaw_from -= 1
+    assert link.yaw() == 0
     link._yaw_t -= 1  # 값이 끊기면 옛 각도를 쓰지 않는다
     assert link.yaw() is None

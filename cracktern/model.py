@@ -77,6 +77,7 @@ class Record:
     done: bool = False
     relit: bool = False                 # 나가기 전 안내를 받고 다시 비춰 채웠다
     seen: bool = False
+    good: int = 0                       # 모든 기준을 통과한 장면 수
     rejects: dict = field(default_factory=dict)   # 비춘 시간에 넣지 않은 이유 → 장면 수
     anomalies: list = field(default_factory=list)  # 이상 이름, 찾은 순서
 
@@ -84,5 +85,9 @@ class Record:
     def state(self):
         if self.done:
             return State.LIT
-        # 흔들려서 뺀 장면이 있으면 비추기는 했지만 빨리 움직인 것이다
-        return State.FAST if self.lit_s > 0 or self.rejects.get("blur") else State.MISSED
+        # 제대로 비췄지만 시간이 모자랐거나, 주로 흔들려서 뺐으면 비추기는 했지만 빨리 움직인 것이다
+        return State.FAST if self.good or self.main_reject == "blur" else State.MISSED
+
+    @property
+    def main_reject(self):
+        return max(self.rejects, key=self.rejects.get) if self.rejects else None
