@@ -1,0 +1,42 @@
+# 기획서의 시작값이다. 첫 촬영 뒤 여기서 고친다. 적지 않은 항목은 cracktern/config.py의 기본값을 쓴다.
+
+[camera]
+width = 1920
+height = 1080
+fps = 30
+hfov_deg = 70.0          # 웹캠 가로 화각. python -m cracktern.check --distance 200 으로 잰다
+exposure_s = 0.00833     # 1/120초. 자동 노출은 항상 끈다
+gain = -1.0              # -1이면 건드리지 않는다
+autofocus = true         # 어두운 곳에서 초점이 왔다 갔다 하면 false
+
+[judge]
+max_distance_cm = 200.0        # 일반 지점
+crack_distance_cm = 40.0       # 균열 지점
+brightness_min = 60.0          # 점검 영역 평균(0~255)
+glare_max = 0.2                # 하얗게 날아간 부분
+sharpness_ratio = 0.5          # 천천히 비춘 기준의 50%
+visible_min = 0.8              # 점검 영역이 화면 안에 들어온 비율
+need_s = 1.0                   # 합쳐서 비춘 시간
+
+[detector]
+provider = "none"        # "zero": 글로 찾기, "deployment": 플랫폼에서 학습해 배포한 모델, "none": 끔
+deployment_id = ""
+score = 0.5
+max_fps = 6.0
+parallel = 4
+window = 5               # 최근 5장면 중
+confirm = 3              # 3장면 이상이면 알린다
+
+[detector.prompts]
+water = "water puddle on the floor"
+rust = "rust"
+crack = "crack in the wall"
+cover_open = "open cover"
+hole = "hole in the floor"
+
+[guide]
+voice = true
+door_gap_s = 3.0         # 출입구 표식을 이만큼 안 보다가 다시 보면 나가려는 것으로 본다
+
+[link]
+port = "auto"            # 자동으로 못 찾으면 "COM5"처럼 적는다. "none"이면 ESP32 없이 실행

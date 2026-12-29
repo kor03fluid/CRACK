@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cracktern 점검 화면</title>
+<style>
+/* 불 꺼진 방에서 쓰는 화면이라 어둡게만 둔다. 비춘 곳은 지도에서도 밝아진다 */
+:root { color-scheme:dark; --bg:#101316; --floor:#1a1f24; --wall:#4a545d; --ink:#f1efe9; --quiet:#a4adb4;
+  --line:#2c343b; --light:#ffe9b0; --fast:#f2a63b; --miss:#ff7d6b; --odd:#ff7d6b; --door:#7fb2d9 }
+* { box-sizing:border-box; min-width:0 }
+html,body { height:100% }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif }
+main { display:grid; grid-template-columns:minmax(0,1fr) 400px; min-height:100% }
+#stage { height:100vh; position:sticky; top:0; padding:28px 32px; display:flex; flex-direction:column; gap:16px }
+h1 { font-size:36px; line-height:1.2; margin:0; font-weight:700; text-wrap:balance }
+#sub { color:var(--quiet); margin:6px 0 0; min-height:1.5em }
+#map { flex:1; width:100%; min-height:0 }
+#issues { display:none; list-style:none; margin:0; padding:0 }
+#map text { fill:var(--ink); font-size:14px } #map .quiet { fill:var(--quiet) }
+#map .miss { fill:var(--miss) } #map .fast { fill:var(--fast) } #map .odd { fill:var(--odd); font-weight:600 }
+#legend { display:flex; flex-wrap:wrap; gap:6px 24px; list-style:none; margin:0; padding:0; color:var(--quiet); font-size:15px }
+#legend svg { width:18px; height:18px; vertical-align:-3px; margin-right:8px } #legend b { color:var(--ink) }
+aside { border-left:1px solid var(--line); padding:28px 24px; display:flex; flex-direction:column; gap:24px }
+#buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+button { font:inherit; min-height:44px; border:1px solid var(--wall); border-radius:6px; background:none; color:var(--ink); cursor:pointer; padding:0 12px }
+button:hover { background:var(--floor) } button:focus-visible, a:focus-visible { outline:3px solid var(--door); outline-offset:2px }
+button:disabled { opacity:.4; cursor:default }
+button.main { background:var(--light); border-color:var(--light); color:#241b04; font-weight:700 }
+h2 { font-size:16px; margin:0 0 8px } a { color:var(--door) }
+#video { width:100%; display:block; background:#000; aspect-ratio:16/9; object-fit:contain; border-radius:4px }
+#now { color:var(--quiet); font-size:15px; margin:8px 0 0; min-height:1.5em }
+#log { list-style:none; margin:0; padding:0; max-height:190px; overflow:auto }
+#log li { display:grid; grid-template-columns:72px minmax(0,1fr); padding:5px 0 } #log time { color:var(--quiet); font-size:14px; line-height:24px }
+#log:empty::after { content:"안내한 말이 여기에 남습니다."; color:var(--quiet) }
+dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 16px; margin:0; font-size:15px } dt { color:var(--quiet) } dd { margin:0; overflow-wrap:anywhere }
+.bad { color:var(--miss) }
+#cover { position:fixed; inset:0; background:var(--bg); display:grid; place-content:center; justify-items:center; gap:28px; text-align:center; padding:24px }
+#cover p { font-size:44px; font-weight:700; margin:0; line-height:1.25 } #cover button { padding:0 28px; font-size:18px; min-height:52px }
+[hidden] { display:none !important }
+@media (max-width:980px) { main { grid-template-columns:minmax(0,1fr) } aside { border-left:0; border-top:1px solid var(--line); padding:24px 20px } #stage { height:auto; position:static; padding:20px } #map { flex:none; height:min(72vw,520px) } h1 { font-size:28px } #cover p { font-size:32px } }
+@media (max-width:640px) { #issues { display:block } }
+</style>
+</head>
+<body>
+<main id="page">
+  <section id="stage">
+    <header><h1 id="title" role="status">연결 중</h1><p id="sub"></p></header>
+    <svg id="map" role="img" aria-label="방 지도와 지점별 상태"></svg>
+    <ul id="legend"></ul>
+    <ul id="issues"></ul>
+  </section>
+  <aside>
+    <div id="buttons">
+      <button id="check" class="main">나가기 전 확인</button><button id="finish">점검 끝내기</button>
+      <button id="restart">새 점검</button><button id="hide">화면 가리기</button>
+    </div>
+    <section><h2>랜턴이 보는 장면</h2><img id="video" alt="랜턴 카메라 영상"><p id="now"></p></section>
+    <section><h2>안내한 말</h2><ol id="log"></ol></section>
+    <section><h2>장비</h2><dl id="gear"></dl></section>
+    <p id="files" hidden><a href="/report/report.html" target="_blank">점검표 열기</a> · <a href="/points.csv">표 내려받기</a></p>
+  </aside>
+</main>
+<div id="cover" hidden><p>점검 중입니다</p><button id="show">결과 보기</button></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const svg = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const REASON = { far:"너무 멉니다", outside:"점검할 곳이 화면 밖입니다", dark:"빛이 약합니다", glare:"빛이 반사됩니다", blur:"흔들립니다" };
+const last = {};
+const changed = (key, value) => { const s = JSON.stringify(value); if (last[key] === s) return false; last[key] = s; return true; };
+const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
+// 상태마다 색뿐 아니라 모양도 다르다: 꽉 찬 빛, 반만 찬 원, 빈 점선 원
+function dot(state, r) {
+  const g = svg("g", {});
+  if (state === "LIT") {
+    g.append(svg("circle", { r:r * 2.6, fill:"url(#glow)" }), svg("circle", { r, fill:"var(--light)" }));
+  } else if (state === "FAST") {
+    g.append(svg("circle", { r, fill:"var(--floor)", stroke:"var(--fast)", "stroke-width":2.5 }),
+      svg("path", { d:`M0 ${-r}A${r} ${r} 0 0 0 0 ${r}Z`, fill:"var(--fast)" }));
+  } else {
+    g.append(svg("circle", { r, fill:"var(--bg)", stroke:"var(--miss)", "stroke-width":2.5, "stroke-dasharray":"5 4" }));
+  }
+  return g;
+}
+
+function drawMap(s) {
+  const W = $("map").clientWidth, H = $("map").clientHeight, narrow = W < 560;
+  if (!W || !changed("map", [s.points.map(p => [p.id, p.name, p.x, p.y, p.state, p.why, p.anomalies]), s.target, s.phase, W, H])) return;
+  const pad = 34, k = Math.min((W - 2 * pad) / s.room.width, (H - 2 * pad - 14) / s.room.depth);
+  const w = s.room.width * k, h = s.room.depth * k, ox = (W - w) / 2, oy = (H - h - 14) / 2, r = narrow ? 12 : 16, inset = r + (narrow ? 3 : 14);
+  const X = x => ox + x * k, Y = y => oy + h - y * k;
+  const m = $("map");
+  m.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  m.replaceChildren();
+  const defs = svg("defs", {}), glow = svg("radialGradient", { id:"glow" });
+  glow.append(svg("stop", { offset:"30%", "stop-color":"#ffe9b0", "stop-opacity":.5 }), svg("stop", { offset:"100%", "stop-color":"#ffe9b0", "stop-opacity":0 }));
+  defs.append(glow);
+  m.append(defs, svg("rect", { x:ox, y:oy, width:w, height:h, fill:"var(--floor)", stroke:"var(--wall)", "stroke-width":3 }));
+  const dx = X(s.room.door.x), dy = Y(s.room.door.y);
+  m.append(svg("rect", { x:dx - 34, y:dy - 5, width:68, height:10, fill:"var(--door)" }),
+    svg("text", { x:dx, y:dy + 26, "text-anchor":"middle", class:"quiet" }, "출입구"));
+  for (const p of s.points) {
+    // 벽에 붙은 지점은 방 안쪽으로 조금 들여 그린다
+    const x = Math.min(Math.max(X(p.x), ox + inset), ox + w - inset), y = Math.min(Math.max(Y(p.y), oy + inset), oy + h - inset);
+    const g = svg("g", { transform:`translate(${x} ${y})` });
+    g.append(dot(p.state, r));
+    if (s.target === p.id) g.append(svg("circle", { r:r + 7, fill:"none", stroke:"var(--ink)", "stroke-width":2 }));
+    const n = svg("text", { y:5, "text-anchor":"middle", "font-weight":700 }, p.id);
+    if (p.state !== "MISSED") n.style.fill = p.state === "LIT" ? "#241b04" : "var(--ink)";
+    if (p.state === "FAST") { n.style.stroke = "var(--floor)"; n.style.strokeWidth = 3; n.style.paintOrder = "stroke"; }
+    g.append(n);
+    const right = p.x > s.room.width * .62, top = p.wall === "back" || p.wall === "door";
+    const at = top ? { x:0, "text-anchor":"middle" } : { x:right ? -r - 12 : r + 12, "text-anchor":right ? "end" : "start" };
+    const lines = [[p.name, "quiet"]];
+    if (p.state === "FAST") lines.push(["너무 빨리 지나감", "fast"]);
+    if (p.state === "MISSED" && s.phase !== "READY") lines.push([p.why === "표식이 안 보임" ? "안 비춤" : "안 비춤 · " + p.why, "miss"]);
+    for (const a of p.anomalies) lines.push(["◆ " + a, "odd"]);
+    if (narrow) lines.splice(0, 9, ...(p.anomalies.length ? [["◆", "odd"]] : []));
+    const y0 = p.wall === "door" ? -r - 14 - 19 * (lines.length - 1) : top ? r + 24 : 5 - 9.5 * (lines.length - 1);
+    lines.forEach(([t, cls], i) => g.append(svg("text", { ...at, y:y0 + 19 * i, class:cls }, t)));
+    m.append(g);
+  }
+}
+
+function legend(s) {
+  if (!changed("legend", [s.count, s.points.flatMap(p => p.anomalies).length])) return;
+  const item = (icon, label, n) => {
+    const li = el("li"), v = svg("svg", { viewBox:"-10 -10 20 20", "aria-hidden":"true" });
+    v.append(icon); li.append(v, label + " ", el("b", n + "곳")); return li;
+  };
+  const small = st => { const g = dot(st, 7); if (st === "LIT") g.firstChild.remove(); return g; };
+  $("legend").replaceChildren(item(small("LIT"), "비춤", s.count.LIT), item(small("FAST"), "너무 빨리 지나감", s.count.FAST), item(small("MISSED"), "안 비춤", s.count.MISSED),
+    item(svg("path", { d:"M0 -7L7 0L0 7L-7 0Z", fill:"var(--odd)" }), "이상", s.points.filter(p => p.anomalies.length).length));
+}
+
+// 좁은 화면에서는 지도 글씨가 겹쳐서 다시 비출 곳과 이상을 목록으로 보여준다
+function issues(s) {
+  const rows = s.phase === "READY" ? [] : s.points.filter(p => p.state !== "LIT" || p.anomalies.length)
+    .map(p => [`${p.id}번 ${p.name}`, [p.state === "LIT" ? null : p.label, ...p.anomalies].filter(Boolean).join(", ")]);
+  if (changed("issues", rows)) $("issues").replaceChildren(...rows.map(([a, b]) => { const li = el("li", a + " "); li.append(el("b", b, "bad")); return li; }));
+}
+
+function heading(s) {
+  const left = s.count.MISSED + s.count.FAST, total = s.points.length;
+  if (s.phase === "READY") return ["출입구 표식을 비추면 점검을 시작합니다", `${s.room.name} · 점검할 곳 ${total}곳`];
+  if (s.phase === "INSPECT") return [`${total}곳 가운데 ${s.count.LIT}곳을 비췄습니다`, "나갈 때 출입구 표식을 다시 비추면 빠진 곳을 알려줍니다"];
+  if (left) {
+    const t = s.points.find(p => p.id === s.target);
+    return [`${total}곳 가운데 ${left}곳을 다시 비춰야 합니다`, t ? `지금 갈 곳: ${t.id}번 ${t.name}` : "점검을 끝냈습니다"];
+  }
+  return ["안 비춘 곳이 없습니다", "점검을 끝냈습니다"];
+}
+
+function render(s) {
+  const [title, sub] = heading(s);
+  put("title", s.camera.error ? "카메라 확인: " + s.camera.error : title);
+  put("sub", sub);
+  drawMap(s); legend(s); issues(s);
+  const n = s.now[0];
+  put("now", !n ? "보이는 표식이 없습니다" : `${n.id}번 · ${n.distance}cm · 밝기 ${n.brightness} · 선명도 ${n.sharpness}%` + (n.reason ? ` · ${REASON[n.reason]}` : ""));
+  if (changed("log", s.messages)) $("log").replaceChildren(...s.messages.map(m => { const li = el("li"); li.append(el("time", m.time), el("span", m.text)); return li; }));
+  const lock = s.camera.exposure_locked, gear = [
+    ["카메라", s.camera.error || `초당 ${s.fps}장` + (lock === false ? ", 노출이 고정되지 않아 판정을 믿을 수 없음" : ""), s.camera.error || lock === false],
+    ["랜턴", s.link.sim ? "모의 랜턴" + (s.link.aiming ? " · 떨리는 중" : "") : s.link.connected ? (s.link.gyro ? "연결됨" : "연결됨, 자이로 값 없음") : s.link.error, !s.link.connected || !s.link.gyro],
+    ["이상 찾기", s.link.sim ? "모의 검출" : !s.detector.enabled ? "꺼짐" : s.detector.error || "켜짐", s.detector.error],
+    ["음성", s.voice || "켜짐", s.voice && s.voice !== "음성 끔"],
+  ];
+  if (!s.link.sim && s.registered < s.points.length) gear.push(["기준 사진", `${s.points.length - s.registered}곳은 아직 안 찍음`, false]);
+  if (s.report.error) gear.push(["점검표", "저장 실패: " + s.report.error, true]);
+  if (changed("gear", gear)) $("gear").replaceChildren(...gear.flatMap(([a, b, bad]) => [el("dt", a), el("dd", b, bad ? "bad" : "")]));
+  const active = s.phase === "INSPECT" || s.phase === "RELIGHT";
+  $("check").disabled = $("finish").disabled = !active;
+  $("files").hidden = !s.report.ready || s.phase === "READY";
+}
+
+const post = name => fetch("/api/" + name, { method:"POST", headers:{ "X-Cracktern":"1" } }).catch(() => {});
+$("check").onclick = () => post("check");
+$("finish").onclick = () => post("finish");
+$("restart").onclick = () => { if (last.phase === '"READY"' || last.phase === '"DONE"' || confirm("지금까지 비춘 기록을 닫고 새로 시작할까요? 점검표는 남습니다.")) post("restart"); };
+
+// 시연 때 점검하는 사람이 결과를 미리 보지 않게 가린다. 새로 고쳐도 유지된다
+function cover(on) {
+  localStorage.setItem("cover", on ? "1" : ""); $("cover").hidden = !on; $("page").inert = on;
+  if (on) $("video").removeAttribute("src"); else $("video").src = "/stream.mjpg";
+}
+$("hide").onclick = () => cover(true);
+$("show").onclick = () => cover(false);
+cover(localStorage.getItem("cover") === "1");
+
+async function tick() {
+  try {
+    const r = await fetch("/api/state", { signal:AbortSignal.timeout(2000) });
+    const s = await r.json();
+    changed("phase", s.phase);
+    render(s);
+  } catch (e) { put("title", "프로그램과 연결이 끊겼습니다"); put("sub", "노트북에서 cracktern이 실행 중인지 확인하세요"); }
+  setTimeout(tick, 250);
+}
+tick();
+}
+</script>
+</body>
+</html>

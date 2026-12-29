@@ -1,0 +1,113 @@
+# 점검할 방. 길이는 모두 cm.
+#   x: 문을 등지고 섰을 때 왼쪽 벽에서 떨어진 거리
+#   y: 문이 있는 벽에서 떨어진 거리
+#   z: 바닥에서 표식 가운데까지 높이
+#   wall: 표식이 붙은 곳. "door"(문이 있는 벽) "back"(맞은편) "left" "right"(문을 등지고 볼 때) "floor"(바닥, 글자 윗부분이 맞은편 벽을 향하게)
+#   area: 표식 가운데를 기준으로 점검할 영역 [오른쪽, 아래, 너비, 높이]. 왼쪽이나 위는 음수. 앞의 두 값은 영역 가운데의 위치
+#   brightness_min: 원래 어두운 곳에만 적는다. 안 적으면 config.toml의 값
+#   crack: 균열을 볼 지점. 40cm 안에서 비춰야 인정한다
+
+name = "시연용 기계실"
+width = 400
+depth = 300
+height = 220
+marker_cm = 10.0
+
+[door]                   # 표식 0번
+x = 200
+y = 0
+z = 130
+wall = "door"
+
+[[point]]
+id = 1
+name = "계기판"
+x = 70
+y = 0
+z = 130
+wall = "door"
+area = [18, 0, 20, 20]
+
+[[point]]
+id = 2
+name = "닫힌 덮개"
+x = 0
+y = 60
+z = 120
+wall = "left"
+area = [20, 0, 24, 24]
+
+[[point]]
+id = 3
+name = "밸브"
+x = 0
+y = 150
+z = 120
+wall = "left"
+area = [18, 0, 20, 20]
+
+[[point]]
+id = 4
+name = "덮개"
+x = 0
+y = 240
+z = 120
+wall = "left"
+area = [18, 0, 24, 24]
+
+[[point]]
+id = 5
+name = "배관"
+x = 80
+y = 300
+z = 120
+wall = "back"
+area = [22, 0, 28, 16]
+
+[[point]]
+id = 6
+name = "벽"
+x = 180
+y = 300
+z = 120
+wall = "back"
+marker_cm = 5.0
+area = [10, 0, 12, 10]
+crack = true
+
+[[point]]
+id = 7
+name = "계기판"
+x = 290
+y = 300
+z = 120
+wall = "back"
+area = [18, 0, 20, 20]
+
+[[point]]
+id = 8
+name = "배관"
+x = 400
+y = 250
+z = 120
+wall = "right"
+area = [22, 0, 28, 16]
+
+[[point]]
+id = 9
+name = "바닥 배수구"
+x = 330
+y = 150
+z = 0
+wall = "floor"
+area = [0, 22, 30, 24]
+brightness_min = 40      # 구멍은 비춰도 어둡다
+
+[[point]]
+id = 10
+name = "바닥"
+x = 330
+y = 70
+z = 0
+wall = "floor"
+area = [0, 22, 30, 24]
