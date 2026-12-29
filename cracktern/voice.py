@@ -8,13 +8,17 @@ import sys
 import threading
 
 
+NO_KOREAN = 3  # 윈도우에 한국어 음성이 없을 때의 종료 코드
+
+
 def command(text):
     """읽기 명령. 쓸 수 있는 음성이 없으면 None."""
     if sys.platform == "win32":
         quoted = text.replace("'", "''")
         script = ("Add-Type -AssemblyName System.Speech;"
                   "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                  "try{$s.SelectVoiceByHints('NotSet','NotSet',0,[cultureinfo]'ko-KR')}catch{};"
+                  f"if($s.GetInstalledVoices([cultureinfo]'ko-KR').Count -eq 0){{exit {NO_KOREAN}}};"
+                  "$s.SelectVoiceByHints('NotSet','NotSet',0,[cultureinfo]'ko-KR');"
                   f"$s.Speak('{quoted}')")
         return ["powershell", "-NoProfile", "-EncodedCommand",
                 base64.b64encode(script.encode("utf-16-le")).decode()]
@@ -61,8 +65,10 @@ class Voice(threading.Thread):
                 self._proc = subprocess.Popen(
                     cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                self._proc.wait(timeout=30)
-                self.error = None
+                code = self._proc.wait(timeout=30)
+                self.error = (None if code == 0 or self._closing else
+                              "한국어 음성이 없음(윈도우 설정 → 시간 및 언어 → 음성에서 추가)" if code == NO_KOREAN else
+                              f"음성을 내지 못함(종료 코드 {code})")
             except subprocess.TimeoutExpired:
                 self._proc.kill()
             except OSError as e:

@@ -103,7 +103,7 @@ class Judge:
         return self.cfg.crack_distance_cm if point.crack else self.cfg.max_distance_cm
 
     def measure(self, gray, marker):
-        c, point = self.cfg, marker.point
+        point = marker.point
         h, w = gray.shape
         px = marker.project(self._grids[point.id])
         with np.errstate(invalid="ignore"):
@@ -115,13 +115,18 @@ class Judge:
         glare = float((values >= GLARE_LEVEL).mean()) if len(values) else 0.0
         raw = marker_sharpness(gray, marker.corners)
         ratio = raw / self.references[point.id]
-        bright_min = c.brightness_min if point.brightness_min is None else point.brightness_min
-        reason = ("far" if marker.distance > self.limit(point) else
-                  "outside" if visible < c.visible_min else
-                  "dark" if brightness < bright_min else
-                  "glare" if glare > c.glare_max else
-                  "blur" if ratio < c.sharpness_ratio else None)
+        reason = self.reason(point, marker.distance, visible, brightness, glare, ratio)
         return Measure(point.id, marker.distance, visible, brightness, glare, ratio, reason, raw)
+
+    def reason(self, point, distance, visible, brightness, glare, ratio):
+        """비춘 시간에 넣지 않을 이유. 기준을 모두 통과했으면 None."""
+        c = self.cfg
+        bright_min = c.brightness_min if point.brightness_min is None else point.brightness_min
+        return ("far" if distance > self.limit(point) else
+                "outside" if visible < c.visible_min else
+                "dark" if brightness < bright_min else
+                "glare" if glare > c.glare_max else
+                "blur" if ratio < c.sharpness_ratio else None)
 
     def update(self, gray, t, markers):
         """한 장면을 반영한다. (이 장면의 측정값, 방금 채워진 지점 번호들)"""

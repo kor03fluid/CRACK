@@ -1,4 +1,4 @@
-"""기준 사진 찍기: python -m cracktern.register
+"""기준 사진 찍기: python -m cracktern register
 
 지점마다 랜턴을 멈춘 채 2초쯤 비추면 그때의 선명도를 reference.json에 적는다.
 비춤 판정은 이 값의 50%를 넘는 장면만 인정한다. 웹캠이나 손전등을 바꾸면 다시 찍는다.
@@ -49,12 +49,12 @@ class Collector:
 
 
 def main(argv=None):
-    from .capture import Camera
+    from .capture import Camera, source
 
-    a = argparse.ArgumentParser(prog="python -m cracktern.register", description="지점별 기준 선명도 재기")
+    a = argparse.ArgumentParser(prog="python -m cracktern register", description="지점별 기준 선명도 재기")
     a.add_argument("--config", default="config.toml")
     a.add_argument("--room", default="room.toml")
-    a.add_argument("--camera", default="0")
+    a.add_argument("--camera", help="카메라 번호. 안 적으면 config.toml의 device")
     a = a.parse_args(argv)
     try:
         cfg = config.load(a.config) if os.path.exists(a.config) else config.Config()
@@ -63,7 +63,7 @@ def main(argv=None):
     except (ValueError, OSError) as e:
         sys.exit(str(e))
     c = Collector(cfg, room)
-    camera = Camera(int(a.camera) if a.camera.isdigit() else a.camera, cfg.camera)
+    camera = Camera(source(a.camera, cfg.camera), cfg.camera)
     camera.start()
     print("지점마다 랜턴을 멈춘 채 비추세요. 다 했으면 Ctrl+C", flush=True)
     seq, shown = 0, None

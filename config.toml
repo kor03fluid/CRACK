@@ -1,10 +1,11 @@
 # 기획서의 시작값이다. 첫 촬영 뒤 여기서 고친다. 적지 않은 항목은 cracktern/config.py의 기본값을 쓴다.
 
 [camera]
+device = 0               # 카메라 번호. 내장 웹캠이 있는 노트북이면 보통 1. python -m cracktern check --list 로 찾는다
 width = 1920
 height = 1080
 fps = 30
-hfov_deg = 70.0          # 웹캠 가로 화각. python -m cracktern.check --distance 200 으로 잰다
+hfov_deg = 70.0          # 웹캠 가로 화각. python -m cracktern check --distance 200 으로 잰다
 exposure_s = 0.00833     # 1/120초. 자동 노출은 항상 끈다
 gain = -1.0              # -1이면 건드리지 않는다
 autofocus = true         # 어두운 곳에서 초점이 왔다 갔다 하면 false

@@ -25,7 +25,7 @@ def exposure_value(seconds):
 def set_exposure(cap, seconds):
     """자동 노출을 끄고 노출 시간을 고정한다. 카메라가 그대로 받아들였으면 True.
 
-    드라이버가 거짓으로 답하는 일도 있다. 실제로 고정됐는지는 python -m cracktern.check 가 밝기로 잰다.
+    드라이버가 거짓으로 답하는 일도 있다. 실제로 고정됐는지는 python -m cracktern check 가 밝기로 잰다.
     """
     want = exposure_value(seconds)
     manual = 0.25 if WINDOWS else 1
@@ -34,6 +34,11 @@ def set_exposure(cap, seconds):
     ok_mode = cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual)  # 윈도우에서는 값을 바꿀 때 수동 표시가 빠져서 다시 켠다
     got = cap.get(cv2.CAP_PROP_EXPOSURE)
     return bool(ok_value and ok_mode and abs(got - want) <= (0.5 if WINDOWS else max(1.0, 0.1 * want)))
+
+
+def source(text, cfg):
+    """--camera에 적은 값. 숫자면 카메라 번호, 아니면 영상 파일, 안 적었으면 config.toml의 device."""
+    return cfg.device if text is None else int(text) if text.isdigit() else text
 
 
 def open_camera(source, cfg):

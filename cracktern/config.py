@@ -13,6 +13,7 @@ MAX_ID = 49  # DICT_5X5_50
 
 @dataclass
 class CameraCfg:
+    device: int = 0              # 카메라 번호. 노트북에 내장 웹캠이 있으면 랜턴 웹캠은 보통 1
     width: int = 1920
     height: int = 1080
     fps: int = 30
@@ -105,9 +106,20 @@ class Room:
         return {p.id: p for p in [self.door, *self.points]}
 
 
-def load(path):
+def read_toml(path):
+    """메모장에서 저장한 파일도 읽는다. 앞에 BOM이 붙어 있어도 되고, 틀린 곳은 파일 이름과 함께 알린다."""
     with open(path, "rb") as f:
-        return from_dict(tomllib.load(f))
+        data = f.read()
+    try:
+        return tomllib.loads(data.decode("utf-8-sig"))
+    except UnicodeDecodeError:
+        raise ValueError(f"{path}: 인코딩이 UTF-8이 아님. 메모장의 '다른 이름으로 저장'에서 UTF-8을 고르세요") from None
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"{path}: 적는 형식이 틀림 ({e})") from None
+
+
+def load(path):
+    return from_dict(read_toml(path))
 
 
 def from_dict(data):
@@ -143,8 +155,7 @@ def _apply(obj, data, prefix):
 
 
 def load_room(path):
-    with open(path, "rb") as f:
-        return room_from_dict(tomllib.load(f))
+    return room_from_dict(read_toml(path))
 
 
 def _number(d, key, where, low=None):

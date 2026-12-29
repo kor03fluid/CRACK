@@ -1,4 +1,4 @@
-"""표식 인쇄용 파일을 만든다: python -m cracktern.print_markers
+"""표식 인쇄용 파일을 만든다: python -m cracktern markers
 
 markers.html을 브라우저로 열어 A4, 배율 100%("실제 크기")로 인쇄한다. 인쇄한 뒤 검은 테두리의 한 변을 자로 잰다.
 """
@@ -42,7 +42,7 @@ def page(room):
 
 
 def main(argv=None):
-    a = argparse.ArgumentParser(prog="python -m cracktern.print_markers", description="표식 인쇄용 파일 만들기")
+    a = argparse.ArgumentParser(prog="python -m cracktern markers", description="표식 인쇄용 파일 만들기")
     a.add_argument("--room", default="room.toml")
     a.add_argument("--out", default="markers.html")
     a = a.parse_args(argv)

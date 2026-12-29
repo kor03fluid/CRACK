@@ -1,4 +1,4 @@
-"""웹캠 시험: python -m cracktern.check
+"""웹캠 시험: python -m cracktern check
 
 기획서의 "먼저 확인할 것" 세 가지를 잰다.
 1. 노출을 수동으로 고정할 수 있는지
@@ -17,8 +17,8 @@ import time
 import cv2
 import numpy as np
 
-from . import config
-from .capture import open_camera, set_exposure
+from . import capture, config
+from .capture import set_exposure
 from .judge import Judge
 from .markers import MarkerFinder
 
@@ -51,11 +51,37 @@ def exposure_test(cap, seconds):
     return long > 1.4 * short, text
 
 
+def list_cameras(out, count=5):
+    """번호마다 사진을 남긴다. 어느 것이 랜턴 웹캠인지는 사진을 보고 고른다."""
+    found = 0
+    for i in range(count):
+        cap = cv2.VideoCapture(i, cv2.CAP_DSHOW if capture.WINDOWS else cv2.CAP_ANY)
+        frames = [cap.read() for _ in range(10)] if cap.isOpened() else []  # 처음 몇 장은 어둡게 나온다
+        cap.release()
+        if not frames or not frames[-1][0]:
+            continue
+        found += 1
+        path = save(out, f"camera-{i}.jpg", frames[-1][1])
+        print(f"{i}번 카메라: {path}", flush=True)
+    print("랜턴 웹캠의 번호를 config.toml의 device에 적으세요." if found else "연결된 카메라를 찾지 못했습니다.")
+
+
+def save(folder, name, image):
+    os.makedirs(folder, exist_ok=True)
+    ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 95])  # imwrite는 윈도우 한글 경로에서 실패한다
+    path = os.path.join(folder, name)
+    if ok:
+        with open(path, "wb") as f:
+            f.write(jpg.tobytes())
+    return path
+
+
 def main(argv=None):
-    a = argparse.ArgumentParser(prog="python -m cracktern.check", description="웹캠 시험")
+    a = argparse.ArgumentParser(prog="python -m cracktern check", description="웹캠 시험")
     a.add_argument("--config", default="config.toml")
     a.add_argument("--room", default="room.toml")
-    a.add_argument("--camera", type=int, default=0)
+    a.add_argument("--camera", type=int, help="카메라 번호. 안 적으면 config.toml의 device")
+    a.add_argument("--list", action="store_true", help="연결된 카메라마다 사진을 한 장씩 찍어 몇 번인지 찾는다")
     a.add_argument("--seconds", type=float, default=10.0)
     a.add_argument("--distance", type=float, help="웹캠에서 표식까지 자로 잰 거리(cm). 정면에서 잰다")
     a = a.parse_args(argv)
@@ -64,16 +90,18 @@ def main(argv=None):
         room = config.load_room(a.room)
     except (ValueError, OSError) as e:
         sys.exit(str(e))
-    cap, _ = open_camera(a.camera, cfg.camera)
+    out = os.path.join(cfg.log_dir, time.strftime("check-%Y%m%d-%H%M%S"))
+    if a.list:
+        return list_cameras(out)
+    device = cfg.camera.device if a.camera is None else a.camera
+    cap, _ = capture.open_camera(device, cfg.camera)
     if not cap.isOpened():
-        sys.exit(f"카메라를 열 수 없음: {a.camera}번")
+        sys.exit(f"카메라를 열 수 없음: {device}번. python -m cracktern check --list 로 번호를 찾으세요")
     try:
         ok, text = exposure_test(cap, cfg.camera.exposure_s)
         print(f"[노출 고정] {'확인 못함' if ok is None else '됨' if ok else '안 됨. 웹캠을 바꿔야 합니다'} · {text}", flush=True)
 
         finder, judge = MarkerFinder(room, cfg.camera.hfov_deg), Judge(cfg.judge, room)
-        out = os.path.join(cfg.log_dir, time.strftime("check-%Y%m%d-%H%M%S"))
-        os.makedirs(out, exist_ok=True)
         total, seen, best, size = 0, {}, {}, None
         print(f"{a.seconds:g}초 동안 표식을 비추세요.", flush=True)
         end = time.monotonic() + a.seconds
@@ -113,10 +141,7 @@ def main(argv=None):
             fov = np.median([hfov_from_distance(size[1], r[2], room.by_id[i].marker_cm, a.distance) for r in rows])
             print(f"          화각 {fov:.1f}도 → config.toml의 hfov_deg에 적으세요")
     for i, (_, image) in best.items():
-        ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 95])
-        if ok:
-            with open(os.path.join(out, f"{i:02d}.jpg"), "wb") as f:
-                f.write(jpg.tobytes())
+        save(out, f"{i:02d}.jpg", image)
     if best:
         print(f"가장 또렷한 사진을 {out}에 남겼습니다. 균열이 눈으로 보이는지 확인하세요.")
 

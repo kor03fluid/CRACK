@@ -12,6 +12,7 @@ import ipaddress
 import json
 import os
 import re
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -128,8 +129,13 @@ def make_handler(pipeline):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # 윈도우에서 이 값이 켜져 있으면 프로그램을 두 번 켜도 같은 포트를 함께 잡아 어느 쪽 화면인지 알 수 없다
+    allow_reuse_address = sys.platform != "win32"
+
+
 def serve(pipeline, host, port):
-    server = ThreadingHTTPServer((host, port), make_handler(pipeline))
-    server.daemon_threads = True
+    server = Server((host, port), make_handler(pipeline))
     threading.Thread(target=server.serve_forever, daemon=True, name="web").start()
     return server

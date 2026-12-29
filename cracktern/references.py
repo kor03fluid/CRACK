@@ -1,4 +1,4 @@
-"""지점마다 천천히 비췄을 때의 선명도. python -m cracktern.register 가 만들고, 비춤 판정이 기준으로 쓴다."""
+"""지점마다 천천히 비췄을 때의 선명도. python -m cracktern register 가 만들고, 비춤 판정이 기준으로 쓴다."""
 
 import json
 import os
@@ -17,7 +17,7 @@ def load(path=PATH):
             raise ValueError
         return out
     except (ValueError, TypeError, AttributeError) as e:
-        raise ValueError(f"{path}을 읽을 수 없음. 지우고 python -m cracktern.register 를 다시 실행하세요") from e
+        raise ValueError(f"{path}을 읽을 수 없음. 지우고 python -m cracktern register 를 다시 실행하세요") from e
 
 
 def save(values, path=PATH):

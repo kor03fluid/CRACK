@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cracktern 시연</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2310161f'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23f2a33a'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fffdf4'/%3E%3C/svg%3E" />
+  <style>/*STYLE*/</style>
+</head>
+<body class="intro">
+  <canvas id="scene"></canvas>
+  <div class="shade"></div>
+  <canvas id="fx"></canvas>
+  <div id="labels"></div>
+
+  <aside id="panel" class="glass">
+    <div class="brand">
+      <div class="logo"></div>
+      <div><b>Cracktern</b><span>안 비춘 곳을 알려주는 AI 랜턴</span></div>
+    </div>
+    <div class="tags"><span class="tag" id="m-tag">자동 시연</span><span class="tag warn">모의 데이터</span></div>
+
+    <section class="for-room">
+      <h2 id="p-title">시작 전</h2>
+      <p id="p-sub">출입구 표식을 비추면 점검이 시작됩니다.</p>
+      <div class="stat">
+        <div><label>비춘 곳</label><b id="s-lit">0/10</b></div>
+        <div><label>이상</label><b id="s-bad">0</b></div>
+        <div><label>빠진 곳</label><b id="s-left">-</b></div>
+        <div><label>시간</label><b id="s-time">0:00</b></div>
+      </div>
+      <div class="sliders"><div class="slider"><label for="r-power">랜턴 밝기 <b id="v-power">100%</b></label><input id="r-power" type="range" min="0" max="140" value="100" /></div>
+      <div class="slider"><label for="r-trail">빛 자국 <b id="v-trail">100%</b></label><input id="r-trail" type="range" min="0" max="250" value="100" /></div></div>
+      <div class="help" id="help"></div>
+      <div class="partcard" id="ptcard"></div>
+    </section>
+
+    <section class="for-lab">
+      <h2>랜턴 구조</h2>
+      <p>시중 랜턴에 웹캠, 진동 모터, ESP32를 붙인 예시 모양입니다. 부품을 누르면 하는 일이 나옵니다.</p>
+      <div class="slider"><label for="r-explode">분해 <b id="v-explode">0%</b></label><input id="r-explode" type="range" min="0" max="100" value="0" /></div>
+      <ul class="plist" id="plist"></ul>
+    </section>
+  </aside>
+
+  <figure id="pip" class="for-room">
+    <figcaption><i id="pip-dot"></i><b>랜턴 웹캠</b><span id="pip-t">1/120초 고정</span></figcaption>
+    <canvas id="pip-fx"></canvas>
+    <p id="pip-why"></p>
+  </figure>
+
+  <div id="toolbar">
+    <button id="t-sound" class="on" title="소리 (M)"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+    <button id="t-labels" class="on" title="이름표 (T)"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="18" cy="7" r="1.6"/></svg></button>
+    <button id="t-lights" title="불 켜기 (L)"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+    <button id="t-eye" title="랜턴 시점 (V)"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+    <button id="t-auto" class="on" title="카메라 자동 이동 (C)"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5M4 4v5h5"/><circle cx="12" cy="12" r="2"/></svg></button>
+    <button id="t-hide" title="패널 숨기기 (H)"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9 5v14M15 5v14"/></svg></button>
+    <button id="t-full" title="전체 화면 (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+
+  <aside id="side" class="glass">
+    <div class="for-room">
+      <div class="sd-head"><i id="sd-dot"></i><b>비춤 판정</b><span id="sd-now">대기</span></div>
+      <div class="cells" id="cells"></div>
+      <div class="meters" id="meters"></div>
+      <div class="votes" id="votes"></div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="points" class="on">지점</button><button data-tab="bad">이상</button><button data-tab="log">안내</button><button data-tab="link">신호</button>
+      </nav>
+      <div class="body" id="body"></div>
+    </div>
+    <div class="for-lab" id="labside"></div>
+    <p class="foot">방과 이상은 모의 데이터입니다. 판정 기준과 안내 순서는 실제 프로그램과 같습니다.</p>
+  </aside>
+
+  <div id="say" aria-live="polite"><svg class="wave" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><p></p></div>
+  <div id="buzz"><i></i><span></span></div>
+  <div id="hint"></div>
+
+  <nav id="chips" class="glass">
+    <div class="grp" id="modes">
+      <button data-mode="auto">자동 시연</button><button data-mode="manual">직접 비추기</button><button data-mode="hand">손으로 비추기</button><button data-mode="lab">랜턴 구조</button>
+    </div>
+    <div class="grp for-room">
+      <button id="b-random" title="이상과 빠뜨리는 곳을 새로 정합니다 (N)">임의로 만들기</button>
+      <button id="b-again" title="처음부터 (R)">다시 시작</button>
+    </div>
+    <div class="grp for-auto" id="speeds"><button id="b-pause" title="멈춤 (Space)">멈춤</button><button data-speed="1">1배</button><button data-speed="2">2배</button><button data-speed="4">4배</button><button id="b-loop" title="끝나면 새 상황으로 다시 시작합니다">반복</button></div>
+    <div class="grp for-manual"><button id="b-check">나가기 전 확인</button><button id="b-finish">점검 끝내기</button></div>
+    <div class="grp for-room"><button id="b-report">점검표</button></div>
+  </nav>
+
+  <div id="cam" class="glass"><video id="video" playsinline muted></video><canvas id="cam-fx"></canvas><p id="cam-t">카메라 준비 중</p></div>
+
+  <div id="report" role="dialog" aria-label="점검표"><div class="sheet"><header><div><h2>점검표</h2><p id="rp-sub"></p></div><div><button id="rp-save">파일로 저장</button><button id="rp-close">닫기</button></div></header><div id="rp-body"></div></div></div>
+
+  <div id="start">
+    <div class="card">
+      <div class="logo big"></div>
+      <h1>Cracktern</h1>
+      <p>어두운 기계실을 랜턴으로 비추며 점검합니다. AI가 비춘 곳을 기록하고, 나가기 전에 안 비춘 곳을 알려줍니다.</p>
+      <div class="found">모의 기계실 · 점검 지점 <b>10곳</b> · 숨은 이상 <b>5곳</b></div>
+      <button data-start="auto" class="primary">자동 시연 보기</button>
+      <button data-start="manual" class="ghost">마우스로 직접 비추기</button>
+      <button data-start="hand" class="ghost">웹캠 앞에서 손으로 비추기</button>
+      <button data-start="lab" class="ghost">랜턴 구조 보기</button>
+      <small>Space 멈춤 · N 임의로 만들기 · V 랜턴 시점<br />L 불 켜기 · H 패널 숨기기 · F 전체 화면</small>
+    </div>
+  </div>
+  <noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
+  <script type="module">/*SCRIPT*/</script>
+</body>
+</html>
