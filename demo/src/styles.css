@@ -275,7 +275,7 @@ body.bare :is(#panel, #side, #pip) { display: none; }
   .plist button { padding: 3px 9px; }
 }
 @media (max-height: 660px) and (min-width: 821px) {
-  #ptcard:has(.bad) .look { display: none; }
+  #ptcard:has(.bad) .look, #ptcard:not(:has(b)) { display: none; }
 }
 @media (max-width: 1500px) and (min-width: 821px) {
   body.hand #buzz { top: 146px; }
