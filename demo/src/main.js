@@ -12,6 +12,8 @@ import { reportTable, saveReport, summary, clock } from './report.js';
 const $ = (id) => document.getElementById(id);
 const setText = (e, s) => e.textContent !== s && (e.textContent = s);
 const params = new URLSearchParams(location.search);
+// 다른 페이지 안에 끼워 넣으면 카메라와 파일 저장이 막힌다. 눌러도 안 되는 단추는 감춘다
+document.body.classList.toggle('framed', self !== top);
 
 let stage;
 try {

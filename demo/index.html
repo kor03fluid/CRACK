@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cracktern 시연</title>
+  <meta name="claude:search" content="어두운 기계실을 랜턴으로 비추며 점검하는 3D 시연 화면. 사람이 방을 돌며 10곳을 비추고, 녹이나 균열 같은 이상과 안 비춘 곳을 화면과 음성으로 알려준다. 청록색 홀로그램 방에 주황색 빛이 비추는 모습이며, 직접 랜턴을 움직이거나 랜턴을 분해해 볼 수도 있다. AI 랜턴, 점검 시뮬레이터." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2310161f'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23f2a33a'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fffdf4'/%3E%3C/svg%3E" />
   <style>/*STYLE*/</style>
 </head>
@@ -44,7 +45,7 @@
   </aside>
 
   <figure id="pip" class="for-room">
-    <figcaption><i id="pip-dot"></i><b>랜턴 웹캠</b><span id="pip-t">1/120초 고정</span></figcaption>
+    <figcaption><i id="pip-dot"></i><b>랜턴 웹캠</b><span id="pip-t">1/120초 고정</span><em class="tag warn">모의 데이터</em></figcaption>
     <canvas id="pip-fx"></canvas>
     <p id="pip-why"></p>
   </figure>
@@ -106,6 +107,7 @@
       <button data-start="hand" class="ghost">웹캠 앞에서 손으로 비추기</button>
       <button data-start="lab" class="ghost">랜턴 구조 보기</button>
       <small>Space 멈춤 · N 임의로 만들기 · V 랜턴 시점<br />L 불 켜기 · H 패널 숨기기 · F 전체 화면</small>
+      <small class="framed-only">손으로 비추기와 점검표 저장은 내려받은 파일에서 됩니다.</small>
     </div>
   </div>
   <noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
