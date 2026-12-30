@@ -15,6 +15,7 @@ from .model import Frame
 
 RETRY_S = 2.0
 WINDOWS = sys.platform == "win32"
+TURN = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
 def exposure_value(seconds):
@@ -59,6 +60,11 @@ def open_camera(source, cfg):
     if cfg.gain >= 0:
         cap.set(cv2.CAP_PROP_GAIN, cfg.gain)
     return cap, locked
+
+
+def upright(image, cfg):
+    """세워 단 웹캠의 장면을 바로 세운다. 저장한 영상은 이미 바로 선 것이라 웹캠에서 온 장면에만 쓴다."""
+    return cv2.rotate(image, TURN[cfg.rotate]) if cfg.rotate else image
 
 
 class Recorder:
@@ -157,6 +163,8 @@ class Camera(threading.Thread):
             if is_file:  # 찍힌 속도 그대로 튼다. 처리가 늦어도 비춘 시간이 늘어나지 않게 영상의 시각을 쓴다
                 due += gap
                 self._stop_evt.wait(max(0.0, due - time.monotonic()))
+            else:
+                image = upright(image, self.cfg)
             t = due if is_file else time.monotonic()
             self._offer(image, t)
             if recorder:

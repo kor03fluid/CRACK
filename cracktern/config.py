@@ -17,7 +17,8 @@ class CameraCfg:
     width: int = 1920
     height: int = 1080
     fps: int = 30
-    hfov_deg: float = 70.0
+    rotate: int = 0              # 웹캠을 세워 달았으면 90이나 270. 장면을 시계 방향으로 이만큼 돌려 바로 세운다
+    hfov_deg: float = 70.0       # 화면의 긴 쪽 화각. 세워 달아도 제품에 적힌 가로 화각 그대로다
     exposure_s: float = 1 / 120
     gain: float = -1.0
     autofocus: bool = True
@@ -43,7 +44,7 @@ class DetectorCfg:
     max_fps: float = 6.0
     parallel: int = 4
     timeout_s: float = 3.0
-    input_width: int = 1280
+    input_width: int = 1280      # 모델에 보내는 사진의 긴 쪽
     jpeg_quality: int = 90
     window: int = 5
     confirm: int = 3
@@ -128,6 +129,8 @@ def from_dict(data):
     d = cfg.detector
     if not 1 <= d.confirm <= d.window:
         raise ValueError("config: detector.confirm은 1 이상, detector.window 이하여야 함")
+    if cfg.camera.rotate not in (0, 90, 180, 270):
+        raise ValueError("config: camera.rotate는 0, 90, 180, 270 가운데 하나여야 함")
     if not 20 <= cfg.camera.hfov_deg <= 150:
         raise ValueError("config: camera.hfov_deg는 20~150이어야 함")
     if cfg.camera.exposure_s <= 0:

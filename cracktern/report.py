@@ -46,7 +46,7 @@ body{font:15px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif
 h1{font-size:26px;margin:0 0 4px}p{margin:4px 0}
 table{border-collapse:collapse;width:100%;margin-top:20px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #d5dadf;vertical-align:top}
-th{font-size:13px;color:#59636b}td img{height:90px;margin:0 6px 4px 0;border-radius:3px}
+th{font-size:13px;color:#59636b}td img{max-width:160px;max-height:128px;margin:0 6px 4px 0;border-radius:3px}
 .left td:nth-child(3){color:#a11717;font-weight:700}.odd{color:#a11717;font-weight:700}
 @media print{body{margin:0}tr{break-inside:avoid}}
 """

@@ -18,9 +18,9 @@ def demo_room():
 class Scene:
     """모의 방에서 원하는 자리의 장면을 만들어 판정까지 돌린다."""
 
-    def __init__(self):
+    def __init__(self, size=(800, 450)):
         self.room = demo_room()
-        self.dark = DarkRoom(self.room, {})
+        self.dark = DarkRoom(self.room, {}, *size)
         self.finder = MarkerFinder(self.room, 70.0)
         self.judge = Judge(config.JudgeCfg(), self.room)
 

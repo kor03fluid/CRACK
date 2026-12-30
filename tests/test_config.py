@@ -25,6 +25,7 @@ def test_shipped_files_load():
 @pytest.mark.parametrize("data", [
     {"judge": {"need": 1}}, {"judge": {"need_s": "1"}}, {"judge": 3},
     {"detector": {"confirm": 6}}, {"camera": {"hfov_deg": 0}}, {"camera": {"exposure_s": 0}},
+    {"camera": {"rotate": 45}},
 ])
 def test_bad_config(data):
     with pytest.raises(ValueError):

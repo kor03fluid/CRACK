@@ -24,6 +24,16 @@ def test_wall_marker_gives_heading(scene, pid, yaw, turn):
     assert abs(wrap(h.now(None) - yaw - turn)) < 10
 
 
+@pytest.mark.parametrize("pid", [0, 3, 5, 8])
+def test_upright_webcam_measures_the_same(scene, pid):
+    wide, tall = Heading(), Heading()
+    a, b = see(scene, pid), see(Scene(size=(450, 800)), pid)
+    wide.update(a, None)
+    tall.update(b, None)
+    assert b[pid].distance == pytest.approx(a[pid].distance, rel=0.02)
+    assert abs(wrap(tall.now(None) - wide.now(None))) < 5
+
+
 def test_gyro_carries_heading_until_next_marker(scene):
     h = Heading()
     h.update(see(scene, 0), 10.0)

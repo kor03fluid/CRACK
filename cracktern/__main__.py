@@ -59,7 +59,7 @@ def main(argv=None):
             cfg.web.port = a.web_port
         if a.sim:
             from .sim import SimCamera, SimLink
-            camera = SimCamera(room)
+            camera = SimCamera(room, size=(450, 800) if cfg.camera.rotate in (90, 270) else (800, 450))
             cfg.camera.hfov_deg = 70.0
             link, detector, refs = SimLink(camera), camera, {}
         else:

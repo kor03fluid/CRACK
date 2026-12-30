@@ -23,10 +23,16 @@ from .judge import Judge
 from .markers import MarkerFinder
 
 
-def hfov_from_distance(width, corners, marker_cm, distance_cm):
-    """정면에서 distance_cm 떨어져 찍은 표식의 크기로 가로 화각을 구한다."""
+def hfov_from_distance(long_side, corners, marker_cm, distance_cm):
+    """정면에서 distance_cm 떨어져 찍은 표식의 크기로 화면 긴 쪽의 화각을 구한다."""
     side = np.mean([np.linalg.norm(corners[i] - corners[i - 1]) for i in range(4)])
-    return math.degrees(2 * math.atan(width / 2 / (side * distance_cm / marker_cm)))
+    return math.degrees(2 * math.atan(long_side / 2 / (side * distance_cm / marker_cm)))
+
+
+def turn_needed(corners):
+    """벽 표식의 윗변이 화면 위로 오려면 시계 방향으로 몇 도 더 돌려야 하는지. 웹캠을 세워 달았을 때 쓴다."""
+    x, y = corners[:2].mean(axis=0) - corners[2:].mean(axis=0)
+    return round(-math.degrees(math.atan2(x, -y)) / 90) * 90 % 360
 
 
 def _brightness(cap):
@@ -110,6 +116,7 @@ def main(argv=None):
             if not ok:
                 break
             total += 1
+            image = capture.upright(image, cfg.camera)
             size = image.shape
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             for i, m in finder.find(gray).items():
@@ -127,10 +134,13 @@ def main(argv=None):
     fps = total / a.seconds
     want = cfg.camera
     print(f"[화면] {size[1]}x{size[0]}, 초당 {fps:.0f}장"
-          + ("" if (size[1], size[0]) == (want.width, want.height) else f" · 설정한 {want.width}x{want.height}로 안 나옴")
+          + ("" if sorted(size[:2]) == sorted((want.width, want.height)) else f" · 설정한 {want.width}x{want.height}로 안 나옴")
           + ("" if fps >= 12 else " · 너무 느려 비춘 시간이 덜 쌓입니다. USB 단자를 바꾸거나 화면 크기를 줄이세요"))
     if not seen:
         print("[표식] 하나도 못 읽음. 거리, 빛, 초점을 확인하세요")
+    turns = [turn_needed(r[2]) for i, rows in seen.items() if room.by_id[i].wall != "floor" for r in rows]
+    if turns and (turn := max(set(turns), key=turns.count)):
+        print(f"[화면 방향] 돌아가 있음 → config.toml의 rotate를 {(cfg.camera.rotate + turn) % 360}으로 바꾸세요")
     for i, rows in sorted(seen.items()):
         line = f"[표식 {i}번] {100 * len(rows) / total:.0f}% 읽음, 계산한 거리 {np.median([r[0] for r in rows]):.0f}cm"
         if i:
@@ -138,7 +148,7 @@ def main(argv=None):
                      f", 선명도 {100 * np.median([r[1].sharpness for r in rows]):.0f}%")
         print(line)
         if a.distance:
-            fov = np.median([hfov_from_distance(size[1], r[2], room.by_id[i].marker_cm, a.distance) for r in rows])
+            fov = np.median([hfov_from_distance(max(size[:2]), r[2], room.by_id[i].marker_cm, a.distance) for r in rows])
             print(f"          화각 {fov:.1f}도 → config.toml의 hfov_deg에 적으세요")
     for i, (_, image) in best.items():
         save(out, f"{i:02d}.jpg", image)

@@ -26,18 +26,18 @@ class RateLimited(DetectorError):
     """요청 한도 초과. 보내는 속도를 낮춘다."""
 
 
-def prepare(image, width, center=None):
+def prepare(image, long_side, center=None):
     """모델에 넣을 사진과 (배율, 왼쪽, 위). center를 주면 줄이지 않고 그 둘레를 잘라 낸다(균열용)."""
     h, w = image.shape[:2]
-    if w <= width:
+    scale = max(w, h) / long_side
+    if scale <= 1:
         return image, (1.0, 0, 0)
+    cw, ch = round(w / scale), round(h / scale)
     if center is None:
-        size = (width, round(h * width / w))
-        return cv2.resize(image, size, interpolation=cv2.INTER_AREA), (w / width, 0, 0)
-    ch = min(h, round(width * 9 / 16))
-    x = min(max(int(center[0]) - width // 2, 0), w - width)
+        return cv2.resize(image, (cw, ch), interpolation=cv2.INTER_AREA), (scale, 0, 0)
+    x = min(max(int(center[0]) - cw // 2, 0), w - cw)
     y = min(max(int(center[1]) - ch // 2, 0), h - ch)
-    return image[y:y + ch, x:x + width], (1.0, x, y)
+    return image[y:y + ch, x:x + cw], (1.0, x, y)
 
 
 def to_boxes(predictions, names, place, score_min):

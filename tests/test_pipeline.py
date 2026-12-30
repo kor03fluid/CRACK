@@ -7,8 +7,8 @@ import time
 import numpy as np
 import pytest
 
-from cracktern import config
-from cracktern.check import hfov_from_distance
+from cracktern import capture, config
+from cracktern.check import hfov_from_distance, turn_needed
 from cracktern.detector import AnomalyFinder
 from cracktern.guide import BUZZ_LONG, BUZZ_TWICE
 from cracktern.model import Frame, Phase, State
@@ -17,7 +17,7 @@ from cracktern.register import Collector
 from cracktern.report import Report
 from cracktern.sim import SimCamera, SimLink
 from cracktern.voice import Voice
-from cracktern.web import host_allowed, serve
+from cracktern.web import draw, host_allowed, serve
 
 from helpers import Scene, demo_room
 
@@ -38,8 +38,9 @@ def play(pipeline, camera, start, end, fps=12):
     return aimed
 
 
-def test_whole_demo(tmp_path):
-    p, camera, link = build(tmp_path)
+@pytest.mark.parametrize("size", [(800, 450), (450, 800)], ids=["wide", "upright"])
+def test_whole_demo(tmp_path, size):
+    p, camera, link = build(tmp_path, size=size)
     back_at_door = camera.walk.keys[23][0] - 6
     play(p, camera, 0, back_at_door - 1.8)
     states = {i: r.state for i, r in p.judge.records.items()}
@@ -171,6 +172,11 @@ def test_fault_light_when_camera_stops(tmp_path):
     p.report.close()
 
 
+@pytest.mark.parametrize("shape,shown", [((1080, 1920), (540, 960)), ((1920, 1080), (960, 540)), ((450, 800), (450, 800))])
+def test_stream_shrinks_the_long_side(shape, shown):
+    assert draw((Frame(np.zeros((*shape, 3), np.uint8), 0, 1), {}, {})).shape[:2] == shown
+
+
 @pytest.mark.parametrize("host,ok", [("127.0.0.1:8000", True), ("localhost", True), ("[::1]:8000", True),
                                      ("evil.example", False), (None, False)])
 def test_host(host, ok):
@@ -191,10 +197,20 @@ def test_register_uses_only_still_and_lit_scenes():
     assert s.measure(3, 100).sharpness == pytest.approx(1, abs=0.15)
 
 
-def test_hfov_from_known_distance():
-    s = Scene()
+@pytest.mark.parametrize("size", [(800, 450), (450, 800)], ids=["wide", "upright"])
+def test_hfov_from_known_distance(size):
+    s = Scene(size)
     m = s.finder.find(s.shoot(0, 100))[0]
     assert hfov_from_distance(800, m.corners, 10, m.distance) == pytest.approx(70, abs=1.5)
+
+
+@pytest.mark.parametrize("lying", [0, 90, 180, 270])
+def test_check_tells_how_to_turn_the_picture(lying):
+    s = Scene()
+    scene = s.shoot(0, 100)
+    seen = capture.upright(scene, config.CameraCfg(rotate=lying))
+    turn = turn_needed(s.finder.find(seen)[0].corners)
+    assert np.array_equal(capture.upright(seen, config.CameraCfg(rotate=turn)), scene)
 
 
 def test_recorded_video_plays_back_with_its_own_clock(tmp_path):

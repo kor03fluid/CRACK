@@ -22,12 +22,13 @@ WALL_AXES = {
 }
 
 
-def focal_px(width, hfov_deg):
-    return width / 2 / math.tan(math.radians(hfov_deg) / 2)
+def focal_px(width, height, hfov_deg):
+    """화각은 화면의 긴 쪽 기준이다. 그래서 웹캠을 세워 달아도 같은 값을 쓴다."""
+    return max(width, height) / 2 / math.tan(math.radians(hfov_deg) / 2)
 
 
 def camera_matrix(width, height, hfov_deg):
-    f = focal_px(width, hfov_deg)
+    f = focal_px(width, height, hfov_deg)
     return np.array([[f, 0, width / 2], [0, f, height / 2], [0, 0, 1]])
 
 

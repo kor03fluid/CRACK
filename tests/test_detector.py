@@ -31,6 +31,14 @@ def test_crack_scene_is_cropped_without_shrinking(center, corner):
     assert (b.x1, b.y1) == (100 + corner[0], 50 + corner[1])
 
 
+def test_upright_scene_is_sent_at_the_same_scale():
+    scene = np.zeros((1920, 1080, 3), np.uint8)
+    image, place = prepare(scene, 1280)
+    assert image.shape[:2] == (1280, 720) and place == (1.5, 0, 0)
+    image, place = prepare(scene, 1280, (540, 1900))
+    assert image.shape[:2] == (1280, 720) and place == (1.0, 180, 640)
+
+
 def test_targets_and_low_scores_are_dropped_but_unknown_names_are_errors():
     assert to_boxes([pred("valve"), pred("water", 0.3)], NAMES, (1, 0, 0), 0.5) == []
     with pytest.raises(DetectorError):

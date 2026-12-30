@@ -17,7 +17,7 @@ from .markers import MarkerFinder
 from .model import ANOMALIES, Phase, State
 from .report import csv_bytes, result
 
-DOOR_VIEW = (0.4, 0.5)  # 출입구 표식이 화면 가운데 이만큼(너비, 높이) 안에 있어야 비춘 것으로 본다
+DOOR_VIEW = (0.4, 0.5)  # 출입구 표식이 화면 가운데 이만큼(긴 쪽, 짧은 쪽) 안에 있어야 비춘 것으로 본다
 STALE_S = 1.0  # 이만큼 새 장면이 없으면 고장으로 알린다
 
 
@@ -122,7 +122,8 @@ class Pipeline:
             return False
         h, w = gray.shape
         x, y = m.corners.mean(axis=0)
-        return abs(x - w / 2) <= w * DOOR_VIEW[0] / 2 and abs(y - h / 2) <= h * DOOR_VIEW[1] / 2
+        across, down = DOOR_VIEW if w >= h else DOOR_VIEW[::-1]  # 웹캠을 세워 달면 화면도 세로로 길다
+        return abs(x - w / 2) <= w * across / 2 and abs(y - h / 2) <= h * down / 2
 
     def _follow_phase(self, before, changed):
         phase = self.guide.phase

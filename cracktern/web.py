@@ -24,7 +24,7 @@ from .judge import area_grid
 
 STATIC = os.path.join(os.path.dirname(__file__), "static", "index.html")
 STREAM_GAP_S = 0.1
-STREAM_WIDTH = 960
+STREAM_SIDE = 960  # 화면에 보내는 영상의 긴 쪽
 GOOD, BAD, DOOR, IDLE = (170, 230, 255), (60, 170, 240), (220, 170, 90), (170, 170, 170)
 
 
@@ -42,7 +42,7 @@ def host_allowed(header):
 def draw(latest):
     frame, markers, measures = latest
     h, w = frame.image.shape[:2]
-    s = min(1.0, STREAM_WIDTH / w)
+    s = min(1.0, STREAM_SIDE / max(w, h))
     img = cv2.resize(frame.image, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else frame.image.copy()
     for i, m in markers.items():
         measure = measures.get(i)

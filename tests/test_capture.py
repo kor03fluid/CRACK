@@ -19,6 +19,9 @@ class Webcam:
     def isOpened(self):
         return True
 
+    def release(self):
+        pass
+
     def set(self, prop, value):
         if prop == cv2.CAP_PROP_FOURCC:
             self.fourcc = value
@@ -69,6 +72,26 @@ def test_camera_that_refuses_manual_exposure_is_reported(windows):
 def test_exposure_check_passes_or_asks_for_light(windows):
     assert exposure_test(Webcam(windows), 1 / 120)[0] is True
     assert exposure_test(Webcam(windows, light=0.5), 1 / 120)[0] is None
+
+
+@pytest.mark.parametrize("rotate,shape,lit", [(0, (90, 160), "오른쪽"), (90, (160, 90), "아래"),
+                                              (180, (90, 160), "왼쪽"), (270, (160, 90), "위")])
+def test_webcam_on_its_side_is_turned_upright_once(tmp_path, monkeypatch, rotate, shape, lit):
+    """오른쪽이 밝은 장면을 찍는다. 저장한 영상은 이미 돌린 것이라 다시 틀 때 또 돌리지 않는다."""
+    raw = np.zeros((90, 160, 3), np.uint8)
+    raw[:, 100:] = 200
+    webcam, real = Webcam(capture.WINDOWS), cv2.VideoCapture
+    webcam.read = lambda: (True, raw)
+    monkeypatch.setattr(cv2, "VideoCapture", lambda source, *a: webcam if source == 0 else real(source))
+    cfg, path = config.CameraCfg(rotate=rotate), str(tmp_path / "a.avi")
+    for source, record in ((0, path), (path, None)):
+        cam = capture.Camera(source, cfg, record)
+        cam.start()
+        frame = cam.wait_new(0, 5.0)
+        cam.stop()
+        g = frame.image[..., 0].astype(float)
+        sides = {"위": g[:30].mean(), "아래": g[-30:].mean(), "왼쪽": g[:, :30].mean(), "오른쪽": g[:, -30:].mean()}
+        assert g.shape == shape and max(sides, key=sides.get) == lit
 
 
 @pytest.mark.parametrize("camera_fps", [10, 24, 30, 45])

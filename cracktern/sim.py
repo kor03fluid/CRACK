@@ -31,7 +31,7 @@ class DarkRoom:
     def __init__(self, room, anomalies, width=800, height=450, hfov=70.0, seed=1):
         self.room, self.anomalies = room, anomalies
         self.size = (width, height)
-        self.f = focal_px(width, hfov)
+        self.f = focal_px(width, height, hfov)
         self.rng = np.random.default_rng(seed)
         self._make_walls()
         x, y = np.meshgrid(np.arange(width) - width / 2, np.arange(height) - height / 2)
@@ -251,9 +251,9 @@ class SimCamera(threading.Thread):
 
     exposure_s = 1 / 120
 
-    def __init__(self, room, script=DEMO_SCRIPT, anomalies=None, fps=15.0):
+    def __init__(self, room, script=DEMO_SCRIPT, anomalies=None, fps=15.0, size=(800, 450)):
         super().__init__(daemon=True, name="sim")
-        self.dark = DarkRoom(room, DEMO_ANOMALIES if anomalies is None else anomalies)
+        self.dark = DarkRoom(room, DEMO_ANOMALIES if anomalies is None else anomalies, *size)
         self.walk = Walk(self.dark, script)
         self.fps = fps
         self.yaw_now = 0.0
