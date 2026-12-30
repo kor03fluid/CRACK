@@ -2,6 +2,7 @@
 
 import base64
 import os
+import re
 import subprocess
 import sys
 import time
@@ -80,6 +81,22 @@ def test_second_program_cannot_share_the_port():
         first.server_close()
 
 
+def test_web_page_moves_to_a_free_port_unless_the_port_was_asked_for(capsys):
+    other = serve(None, "127.0.0.1", 0)
+    cfg = config.Config()
+    cfg.web.port = other.server_port
+    try:
+        with pytest.raises(OSError):
+            cli.open_server(None, cfg, fixed=True)
+        mine = cli.open_server(None, cfg)
+        assert mine.server_port not in (0, other.server_port) and str(mine.server_port) in capsys.readouterr().out
+        mine.shutdown()
+        mine.server_close()
+    finally:
+        other.shutdown()
+        other.server_close()
+
+
 def test_windows_voice_reads_korean_only_with_a_korean_voice(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     cmd = voice.command("'5번' 배관")
@@ -109,7 +126,16 @@ def test_korean_text_does_not_stop_the_program_on_an_english_console():
 
 
 @pytest.mark.parametrize("name", ["run.bat", "sim.bat"])
-def test_batch_files_are_plain_for_cmd(name):
-    """cmd는 줄 끝이 LF면 라벨을 못 찾고, 한글은 컴퓨터마다 다르게 읽는다."""
+def test_batch_files_are_readable_for_korean_cmd(name):
+    """cmd는 줄 끝이 LF면 라벨을 못 찾고, 한글은 윈도우의 코드 페이지(한국어는 949)로 읽는다."""
     data = open(os.path.join(ROOT, name), "rb").read()
-    assert data.isascii() and data.count(b"\n") == data.count(b"\r\n")
+    text = data.decode("cp949")
+    assert data.count(b"\n") == data.count(b"\r\n") and "압축을 먼저 풀어야 합니다" in text
+    labels = {line[1:].strip() for line in text.splitlines() if line.startswith(":")}
+    assert set(re.findall(r"goto (\w+)", text)) <= labels
+
+
+def test_run_bat_brings_a_python_new_enough_for_the_packages():
+    text = open(os.path.join(ROOT, "run.bat"), encoding="cp949").read()
+    versions = set(re.findall(r"3\.\d+\.\d+", text))
+    assert len(versions) == 1 and tuple(map(int, versions.pop().split("."))) >= (3, 12)  # superb-ai의 조건

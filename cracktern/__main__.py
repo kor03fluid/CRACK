@@ -30,6 +30,18 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
+def open_server(pipeline, cfg, fixed=False):
+    """정한 포트를 다른 프로그램이 쓰고 있으면 빈 포트로 연다. --web-port로 직접 적은 포트(fixed)는 바꾸지 않는다."""
+    try:
+        return serve(pipeline, cfg.web.host, cfg.web.port)
+    except OSError:
+        if fixed:
+            raise
+        server = serve(pipeline, cfg.web.host, 0)
+        print(f"포트 {cfg.web.port}번을 다른 프로그램이 쓰고 있어 {server.server_port}번으로 엽니다.", flush=True)
+        return server
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in TOOLS:
@@ -64,7 +76,7 @@ def main(argv=None):
     anomalies = AnomalyFinder(cfg.detector, detector)
     pipeline = Pipeline(cfg, room, camera, anomalies, link, voice, report, refs)
     try:
-        server = serve(pipeline, cfg.web.host, cfg.web.port)
+        server = open_server(pipeline, cfg, fixed=a.web_port is not None)
     except OSError as e:
         report.close()
         sys.exit(f"웹 화면을 열 수 없음(포트 {cfg.web.port}): {e}")
