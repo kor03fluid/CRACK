@@ -139,7 +139,9 @@ python -m cracktern --camera demo.avi --port none
 
 ## 랜턴(ESP32)
 
-`firmware/lantern`을 Arduino IDE로 올립니다. 추가 라이브러리는 없습니다. ESP32-C3이면 USB CDC On Boot를 Enabled로 둡니다. 먼저 `config.h`의 핀 번호를 배선과 맞추고 `PINS_CONFIRMED`를 1로 바꿔야 컴파일됩니다. 자이로 센서는 MPU6050 기준입니다.
+`firmware/lantern`을 Arduino IDE로 올립니다. ESP32, ESP32-C3, ESP32-S3에서 쓰고 추가 라이브러리는 없습니다. 자이로 센서는 MPU6050 기준입니다. 준비물, 배선, 올리는 방법, 문제 해결은 [`firmware/README.md`](firmware/README.md)에 있습니다. 배선을 확인한 뒤 `config.h`의 `PINS_CONFIRMED`를 1로 바꿔야 컴파일됩니다.
+
+올린 뒤 보드의 BOOT 단추를 누르면 PC 없이 표시등과 진동을 점검합니다.
 
 | 떨림 | 뜻 |
 |---|---|

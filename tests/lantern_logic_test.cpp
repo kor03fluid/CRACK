@@ -74,5 +74,25 @@ int main() {
     for (int i = 0; i < 400; i++) y.update(0, 0, 1, 1.5f, -2, 13, 0.005f);
     CHECK(fabsf(y.yaw() - before - 20) < 1);
   }
+  {  // 자가 점검은 PC 없이도 돌고, 끝나면 고장 표시로 돌아간다. PC 신호가 오면 바로 멈춘다
+    LanternLogic l;
+    l.startTest(5000);
+    CHECK(isColor(l.output(5100), 40, 0, 0) && isColor(l.output(5600), 0, 40, 0));
+    CHECK(isColor(l.output(6100), 0, 0, 40) && isColor(l.output(6600), 24, 24, 24));
+    uint32_t on = 0;
+    for (uint32_t t = 5000; t < 9300; t++) on += l.output(t).vibration;
+    CHECK(on == 1240);
+    CHECK(isColor(l.output(9600), 40, 0, 0) && !l.output(9600).vibration);
+    l.startTest(20000);
+    CHECK(l.feed("C 1 0 0", 23500) && isColor(l.output(23500), 0, 0, 40) && !l.output(23500).vibration);
+  }
+  {  // 센서가 끊겼다 다른 기울기로 돌아와도 새 중력 방향으로 잰다
+    YawTracker y;
+    for (int i = 0; i < 200; i++) y.update(0, 0, 1, 0, 0, 0, 0.005f);
+    y.resume();
+    CHECK(!y.ready());
+    for (int i = 0; i < 200; i++) y.update(1, 0, 0, 90, 0, 0, 0.005f);
+    CHECK(fabsf(y.yaw() - 90) < 1);
+  }
   return 0;
 }
