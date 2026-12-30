@@ -121,3 +121,42 @@ def test_real_sdk_has_the_calls_we_use():
         pytest.skip("Client 인자가 바뀜")
     assert {"text_prompts", "image", "confidence"} <= set(inspect.signature(c.foundation.predict).parameters)
     assert {"image_b64", "confidence"} <= set(inspect.signature(c.deployments.predict).parameters)
+
+
+class Limited(Fake):
+    budget = (30, 0.5)
+
+    def __init__(self, fail=False):
+        self.fail, self.calls = fail, 0
+
+    def detect(self, frame, center=None):
+        self.calls += 1
+        if self.fail:
+            raise RateLimited("한도")
+        return [Box("water", 0.9, 90, 90, 110, 110)]
+
+
+def walk(d, stops, seconds, fps=10):
+    """지점마다 seconds초씩 비추며 도는 점검. {이상을 찾은 지점}"""
+    now, found = [0.0], set()
+    f = AnomalyFinder(config.DetectorCfg(), d, inline=True, clock=lambda: now[0])
+    for i in stops:
+        for _ in range(round(seconds * fps)):
+            now[0] += 1 / fps
+            f.offer(Frame(None, now[0], 0), {i: ((100, 100), 40, False)})
+            found |= {p for p, *_ in f.collect()}
+    return f, found
+
+
+def test_zero_limit_is_shared_between_points():
+    d = Limited()
+    assert walk(d, range(1, 11), 4.0)[1] == set(range(1, 11))
+    assert d.calls <= 30 + 40 * 0.5  # 서버가 받아 주는 만큼만 보낸다
+
+
+def test_running_out_is_shown_and_rejected_frames_are_not_counted_as_seen():
+    f, _ = walk(Limited(), range(1, 30), 1.0)
+    assert "한도" in f.error
+    d = Limited(fail=True)
+    f, _ = walk(d, [1], 10.0)
+    assert f._sent == {1: 0} and d.calls <= 6

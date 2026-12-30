@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from cracktern import __main__ as cli
-from cracktern import capture, check, config, print_markers, register, voice
+from cracktern import capture, check, check_superb, config, print_markers, register, voice
 from cracktern.web import serve
 
 from helpers import ROOT
@@ -43,10 +43,10 @@ def test_camera_number_comes_from_settings():
 
 def test_tools_start_from_one_command(monkeypatch):
     called = []
-    for name, module in (("check", check), ("markers", print_markers), ("register", register)):
+    for name, module in (("check", check), ("markers", print_markers), ("register", register), ("superb", check_superb)):
         monkeypatch.setattr(module, "main", lambda argv, name=name: called.append((name, argv)))
         cli.main([name, "--room", "a.toml"])
-    assert called == [(n, ["--room", "a.toml"]) for n in ("check", "markers", "register")]
+    assert called == [(n, ["--room", "a.toml"]) for n in ("check", "markers", "register", "superb")]
 
 
 def test_list_leaves_a_photo_of_each_camera(tmp_path, monkeypatch, capsys):
@@ -125,7 +125,7 @@ def test_korean_text_does_not_stop_the_program_on_an_english_console():
     assert b"check" in r.stdout and b"--sim" in r.stdout
 
 
-@pytest.mark.parametrize("name", ["run.bat", "sim.bat"])
+@pytest.mark.parametrize("name", ["run.bat", "sim.bat", "superb.bat"])
 def test_batch_files_are_readable_for_korean_cmd(name):
     """cmd는 줄 끝이 LF면 라벨을 못 찾고, 한글은 윈도우의 코드 페이지(한국어는 949)로 읽는다."""
     data = open(os.path.join(ROOT, name), "rb").read()
