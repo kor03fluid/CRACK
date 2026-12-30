@@ -12,7 +12,8 @@ from .voice import Voice
 from .web import serve
 
 
-TOOLS = {"check": "웹캠 시험", "markers": "표식 인쇄 파일 만들기", "register": "지점별 기준 사진"}
+TOOLS = {"check": "웹캠 시험", "markers": "표식 인쇄 파일 만들기", "register": "지점별 기준 사진",
+         "superb": "Superb AI 연결 확인"}
 
 
 def parse_args(argv=None):
@@ -45,8 +46,9 @@ def open_server(pipeline, cfg, fixed=False):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in TOOLS:
-        from . import check, print_markers, register
-        return {"check": check, "markers": print_markers, "register": register}[argv[0]].main(argv[1:])
+        from . import check, check_superb, print_markers, register
+        return {"check": check, "markers": print_markers, "register": register,
+                "superb": check_superb}[argv[0]].main(argv[1:])
     a = parse_args(argv)
     if a.record and os.path.exists(a.record):
         sys.exit(f"이미 있는 파일이라 덮어쓰지 않습니다: {a.record}")
