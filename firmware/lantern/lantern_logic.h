@@ -28,11 +28,28 @@ class LanternLogic {
     }
     last_ = now;
     seen_ = true;
+    testing_ = false;  // PC 신호가 자가 점검보다 먼저다
     return true;
+  }
+
+  // 자가 점검: 빨강, 초록, 파랑, 하양을 0.5초씩, 이어서 짧게 두 번과 길게 한 번 떤다
+  void startTest(uint32_t now) {
+    testing_ = true;
+    testStart_ = now;
   }
 
   LanternOut output(uint32_t now) {
     LanternOut o = {0, 0, 0, false};
+    if (testing_) {
+      const uint32_t t = now - testStart_;
+      if (t < 500) o.r = 40;
+      else if (t < 1000) o.g = 40;
+      else if (t < 1500) o.b = 40;
+      else if (t < 2000) o.r = o.g = o.b = 24;
+      o.vibration = (t >= 2000 && t < 2120) || (t >= 2240 && t < 2360) || (t >= 3000 && t < 4000);
+      if (t < 4300) return o;
+      testing_ = false;
+    }
     if (!seen_ || now - last_ > LOST_MS || led_ == 4) {  // 고장: 빨강 깜빡임. 떨림은 빠진 곳 안내와 헷갈리므로 끈다
       aim_ = false;
       pulse_ = 0;
@@ -59,8 +76,8 @@ class LanternLogic {
 
  private:
   int led_ = 0, pulse_ = 0;
-  bool aim_ = false, seen_ = false;
-  uint32_t last_ = 0, aimStart_ = 0, pulseStart_ = 0;
+  bool aim_ = false, seen_ = false, testing_ = false;
+  uint32_t last_ = 0, aimStart_ = 0, pulseStart_ = 0, testStart_ = 0;
 };
 
 // 랜턴을 어떻게 기울여 들어도 수평으로 돌아간 각도만 잰다. 중력 방향을 축으로 자이로 값을 더한다.
@@ -101,6 +118,15 @@ class YawTracker {
     yaw_ += rate * dt;
   }
 
+  // 센서가 끊겼다 돌아왔을 때. 그동안 기울기가 바뀌었을 수 있어 중력 방향은 새로 잡고, 배운 치우침은 그대로 쓴다
+  void resume() {
+    ready_ = false;
+    time_ = 0;
+    count_ = 0;
+    for (float& s : sum_) s = 0;
+  }
+
+  bool biased() const { return biased_; }
   float yaw() const { return yaw_; }  // 도. 위에서 볼 때 반시계 방향이 +
   bool ready() const { return ready_; }
 
